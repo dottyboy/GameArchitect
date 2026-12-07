@@ -78,7 +78,7 @@ Requires **Blender 4.2 LTS or newer** (tested on 4.2.21, 5.2.2 and 5.3.0). The b
 4. Mode **Structures** (Tower or Castle) → move the 3D cursor → **Generate**.
 5. Mode **Export** → **Game-Ready (LOD + collision)**, **Export Level** or **Export Game Package**.
 
-<p align="center"><img src="docs/img/work_modes.gif" alt="The Game Architect workspace going through the Level, Structures, Plans and World modes" width="900"></p>
+<p align="center"><img src="docs/img/work_modes.gif" alt="The Game Architect workspace going through the Level, Structures, Plans, World, Export, Models and Animations modes" width="900"></p>
 
 **A whole site instead?** Switch to the **Plans** mode, pick a **Style** and **Biome**, choose something from **Add a plan at the 3D cursor** (a village, a terrace city, a rock city, a villa...) and press **Build**.  
 **A character or a vehicle?** Mode **Models** → *Humanoid*, *Vehicle* or *Item* → **Generate**.  
