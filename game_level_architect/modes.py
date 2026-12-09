@@ -15,6 +15,7 @@ from .animations import ANIMATION_CLASSES, ANIMATION_PROPS, _draw_animations
 from .humanoid import HUMANOID_CLASSES, HUMANOID_PROPS, _draw_characters
 from .vehicles import VEHICLE_CLASSES, VEHICLE_PROPS, _draw_vehicles
 from .items import ITEM_CLASSES, ITEM_PROPS, _draw_items
+from .proving import COURSE_CLASSES, COURSE_PROPS
 
 
 WORKSPACE_NAME = "Game Architect"
@@ -22,7 +23,7 @@ WORKSPACE_NAME = "Game Architect"
 # (id, name, description, icon, number); the second entry is the sidebar tab the mode opens.
 MODES = (
     (('LEVEL', "Level", "Dungeons and interiors, step by step", 'MESH_GRID', 0), 'SETUP'),
-    (('STRUCTURES', "Structures", "Round tower and walled castle", 'HOME', 1), 'STRUCTURES'),
+    (('STRUCTURES', "Structures", "Round tower, walled castle and proving grounds", 'HOME', 1), 'STRUCTURES'),
     (('PLANS', "Plans", "Houses, villages, cities and terrain from editable plans", 'OUTLINER_COLLECTION', 2), None),
     (('WORLD', "World", "Whole islands: maps, erosion, rivers, roads, chunks", 'WORLD', 3), None),
     (('EXPORT', "Export", "glTF/GLB, collision meshes and game packages", 'EXPORT', 4), 'EXPORT'),
@@ -244,7 +245,10 @@ def _draw_actions(layout, scene):
     elif mode == 'STRUCTURES':
         col.row(align=True).prop(scene, "wfc_structure_kind", expand=True)
         kind = scene.wfc_structure_kind.lower()
-        col.operator("object.generate_level_" + kind, text="Generate " + kind.title(), icon='HOME')
+        if kind == 'ground':
+            col.operator("object.gla_proving_ground", text="Generate Proving Ground", icon='MOD_BUILD')
+        else:
+            col.operator("object.generate_level_" + kind, text="Generate " + kind.title(), icon='HOME')
     elif mode == 'PLANS':
         col.prop(scene, "wfc_plan_style", text="Style")
         col.prop(scene, "wfc_plan_biome", text="Biome")
@@ -351,7 +355,7 @@ def _draw_header(self, context):
 
 
 _CLASSES = (OBJECT_OT_GLAGameReadyExport, OBJECT_OT_GLAWorkspace, OBJECT_OT_GLAWorldGenerate, OBJECT_OT_GLAWorldExport,
-            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES
+            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES
 _SCENE_PROPS = {
     "gla_mode": lambda: EnumProperty(name="Mode", items=[item for item, _tab in MODES], default='LEVEL', update=_update_mode,
                                      description="What you are working on: the panels show that mode's tools"),
@@ -376,6 +380,7 @@ def register_modes():
     _SCENE_PROPS.update(HUMANOID_PROPS)
     _SCENE_PROPS.update(VEHICLE_PROPS)
     _SCENE_PROPS.update(ITEM_PROPS)
+    _SCENE_PROPS.update(COURSE_PROPS)
     for name, make in _SCENE_PROPS.items():
         setattr(bpy.types.Scene, name, make())
     for cls in _CLASSES:

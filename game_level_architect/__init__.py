@@ -80,6 +80,7 @@ _MODULES = (
     "humanoid",
     "vehicles",
     "items",
+    "proving",
     "ui",
     "modes",
 )
@@ -684,6 +685,7 @@ def register():
         items=[
             ('TOWER', "Tower", "Round tower: brick shell, arched door, windows, spiral stairs", 'MESH_CYLINDER', 0),
             ('CASTLE', "Castle", "Walled castle: corner towers, curtain walls, gate, keep, ruins", 'HOME', 1),
+            ('GROUND', "Proving ground", "Obstacle courses to test a character: steps, gaps, stones, beams, tunnels", 'MOD_BUILD', 2),
         ],
         default='TOWER',
         description="Which stand-alone structure the Structures tab shows",

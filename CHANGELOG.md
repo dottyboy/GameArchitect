@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Proving ground** (Structures mode): obstacle courses to test a character: steps, gaps, stepping stones, a narrow beam, a tunnel, a box field and floating platforms, alone or all in one, with a difficulty level, a seed, start and goal markers. Each course is checked to be crossable (step up, jump, headroom, thin walls). The idea comes from leggedrobotics/terrain-generator (MIT).
+
 ## 0.69.0 — Game Architect
 
 - **New name: Game Architect** (was Game Level Architect): the add-on now does much more than levels. The sidebar tab and workspace are called *Game Architect*; the package name, zip name and operators are unchanged, so installations and .blend files keep working. A workspace called *Level Architect* in an older file stays as it is; open the new one from the sidebar and delete the old.

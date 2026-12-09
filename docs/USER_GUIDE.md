@@ -19,7 +19,7 @@ See [Install](../README.md#install) for the steps.
 | Mode | What it holds | Sidebar |
 |---|---|---|
 | **Level** | Dungeons and interiors | Presets; tabs *Setup*, *Walls*, *Stairs & Doors*, *Props* |
-| **Structures** | Round tower, walled castle | Their settings and Generate |
+| **Structures** | Round tower, walled castle, proving ground | Their settings and Generate |
 | **Plans** | Houses, villages, cities, terrain, imports | The *Plans* panel |
 | **World** | Whole islands | The *World Generator* panel |
 | **Export** | Everything that leaves Blender | glTF, collision, game-ready, game packages |
@@ -114,6 +114,23 @@ lights, and **Furniture** on every floor. **Brick Color** tints the bricks.
 arrow slits, an arched gate, a keep with a furnished hall (**Hall Furniture**), and a courtyard. Each tower has a floor at
 the wall-walk height with doors out onto both walls, so ground door → spiral stairs → wall walk is one continuous path.
 **Brick Color** is one tint for everything, or **Mixed** (walls, keep and each tower get their own).
+
+**Structures mode, Proving ground** — an obstacle course for testing a character's controls (jump, climb, crouch, balance), built at the cursor along +Y from a green start pad to a red goal pad. Pick a **Course**, a **Difficulty** (0 to 1), a **Width** and the **Seed**; the same settings give the same course.
+
+![A proving ground: steps, gaps, stepping stones, a beam, a tunnel and a box field](img/proving_ground.png)
+
+| course | what is in it |
+|---|---|
+| **Proving ground** | all of the following one after the other (about 130 m) |
+| **Steps** | up a flight and down again; the rise grows with difficulty |
+| **Gaps** | five platforms with gaps from 0.7 to 2.5 m |
+| **Stepping stones** | nine stones across a pit, smaller and farther apart when harder |
+| **Narrow beam** | a 14 m beam, 1.4 m wide down to 0.5 m |
+| **Tunnel** | a ceiling from 2.6 m down to 1.95 m, with side walls |
+| **Box field** | low boxes to jump and tall blocks to walk round |
+| **Floating platforms** | platforms at different heights |
+
+Every course is **checked to be crossable** by a character that steps up 0.45 m, jumps 1.2 m up or across 3.4 m of gap and is 1.75 m tall; the panel reports it, so a game can use the same numbers for its character. The object carries a `gla_course` property (start, goal, difficulty, and the level below which a character has fallen out) and `GLA_Start` and `GLA_Goal` markers. The dark floor 3 m down is only to be seen: it has no meaning to the game. The idea of primitive courses with a difficulty level comes from [leggedrobotics/terrain-generator](https://github.com/leggedrobotics/terrain-generator) (MIT); the code is our own.
 
 ---
 

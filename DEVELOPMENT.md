@@ -42,6 +42,7 @@ the single file it was split from. A module imports only from modules listed abo
 | `game_ready.py` | Game-ready export: LODs and collision meshes. |
 | `model_textures.py` | Texture atlases for generated models. |
 | `items.py` | Weapons and pickups. |
+| `proving.py` | Proving grounds: obstacle courses and the check that a character can cross them. |
 | `vehicles.py` | Vehicle generator. |
 | `humanoid.py` | Humanoid generator and retargeting. |
 | `animations.py` | Animation library from the user's own downloads (no files shipped). |
