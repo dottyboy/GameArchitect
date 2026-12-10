@@ -332,7 +332,7 @@ levels above a basement, on stilts, as dwelling or storage — and they can be *
 | Mode | What it does |
 |---|---|
 | **Level** | Tabs *Setup* (map, rooms, floors, style, **Step 1**), *Walls* (**Step 2**), *Stairs & Doors* (**Steps 3, 4**), *Props* (**Step 5**) |
-| **Structures** | **Tower** (size, door, windows, interior, brick colour, ruin), **Castle** (size, towers, gate, keep, hall furniture) or **Proving ground** (obstacle courses with a difficulty level, checked to be crossable) |
+| **Structures** | **Tower** (size, door, windows, interior, brick colour, ruin), **Castle** (size, towers, gate, keep, hall furniture) **Proving ground** (obstacle courses with a difficulty level, checked to be crossable) or **Cave** (chambers joined by corridors, checked to be walkable) |
 | **Plans** | Styles, shapes, biomes, adding and building plans, imports |
 | **World** | Size, seed, erosion, rock strata, river meander, monuments; generate and export an island |
 | **Export** | glTF/GLB, collision, game-ready (LOD + collision), game packages and their gameplay settings |

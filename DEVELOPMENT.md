@@ -42,6 +42,7 @@ the single file it was split from. A module imports only from modules listed abo
 | `game_ready.py` | Game-ready export: LODs and collision meshes. |
 | `model_textures.py` | Texture atlases for generated models. |
 | `items.py` | Weapons and pickups. |
+| `cave.py` | Caves: cellular-automaton map, joined chambers, mesh and the walk-through check. |
 | `proving.py` | Proving grounds: obstacle courses and the check that a character can cross them. |
 | `vehicles.py` | Vehicle generator. |
 | `humanoid.py` | Humanoid generator and retargeting. |

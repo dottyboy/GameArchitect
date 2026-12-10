@@ -81,6 +81,7 @@ _MODULES = (
     "vehicles",
     "items",
     "proving",
+    "cave",
     "ui",
     "modes",
 )
@@ -686,6 +687,7 @@ def register():
             ('TOWER', "Tower", "Round tower: brick shell, arched door, windows, spiral stairs", 'MESH_CYLINDER', 0),
             ('CASTLE', "Castle", "Walled castle: corner towers, curtain walls, gate, keep, ruins", 'HOME', 1),
             ('GROUND', "Proving ground", "Obstacle courses to test a character: steps, gaps, stones, beams, tunnels", 'MOD_BUILD', 2),
+            ('CAVE', "Cave", "A cave of chambers joined by corridors, checked to be walkable from start to goal", 'MOD_SOLIDIFY', 3),
         ],
         default='TOWER',
         description="Which stand-alone structure the Structures tab shows",

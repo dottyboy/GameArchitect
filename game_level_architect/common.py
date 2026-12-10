@@ -257,3 +257,4 @@ TOWER_TILE_W = 2.4
 
 CASTLE_OBJECT_NAME = "Procedural_Level_Castle"
 PROVING_OBJECT_NAME = "GLA_Proving_Ground"
+CAVE_OBJECT_NAME = "GLA_Cave"

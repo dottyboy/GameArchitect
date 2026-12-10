@@ -19,7 +19,7 @@ See [Install](../README.md#install) for the steps.
 | Mode | What it holds | Sidebar |
 |---|---|---|
 | **Level** | Dungeons and interiors | Presets; tabs *Setup*, *Walls*, *Stairs & Doors*, *Props* |
-| **Structures** | Round tower, walled castle, proving ground | Their settings and Generate |
+| **Structures** | Round tower, walled castle, proving ground, cave | Their settings and Generate |
 | **Plans** | Houses, villages, cities, terrain, imports | The *Plans* panel |
 | **World** | Whole islands | The *World Generator* panel |
 | **Export** | Everything that leaves Blender | glTF, collision, game-ready, game packages |
@@ -131,6 +131,12 @@ the wall-walk height with doors out onto both walls, so ground door → spiral s
 | **Floating platforms** | platforms at different heights |
 
 Every course is **checked to be crossable** by a character that steps up 0.45 m, jumps 1.2 m up or across 3.4 m of gap and is 1.75 m tall; the panel reports it, so a game can use the same numbers for its character. The object carries a `gla_course` property (start, goal, difficulty, and the level below which a character has fallen out) and `GLA_Start` and `GLA_Goal` markers. The dark floor 3 m down is only to be seen: it has no meaning to the game. The idea of primitive courses with a difficulty level comes from [leggedrobotics/terrain-generator](https://github.com/leggedrobotics/terrain-generator) (MIT); the code is our own.
+
+**Structures mode, Cave** — a cave built at the 3D cursor: chambers of rock joined by corridors two metres wide, with an uneven floor, a ceiling at a different height and walls that are not straight. **Size** is the number of 1 m cells along a side (16 to 120), **Rock** is how much of the map starts as rock (more rock makes narrower, more broken caves), **Rough floor** makes the floor more uneven, and the **Seed** gives the same cave every time.
+
+![A cave with the ceiling cut away: chambers joined by corridors](img/cave.png)
+
+Every chamber is joined to the rest, and the **start** and **goal** are the two ends of the longest walk through the cave (markers `GLA_Start` and `GLA_Goal`, and a `gla_cave` property with their positions). The panel reports whether the cave is **checked to be walkable**: every step has room for a 1.75 m character and no slope is steeper than about 40 degrees. The method (random fill and smoothing, joining chambers with union-find) is the one described by AK-Saigyouji/Procedural-Cave-Generator (MIT); the code is written for this add-on.
 
 ---
 

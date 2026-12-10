@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Cave** (Structures mode): a cave from a cellular-automaton map. Random rock is smoothed into chambers, a minimum spanning tree (union-find) joins every chamber by corridors, and the map becomes a floor, walls and ceiling with an uneven floor and ceiling and wobbling walls. Start and goal are the two ends of the longest walk, and a check walks the finished cave (room to stand, slopes it can climb). The method is the one described by AK-Saigyouji/Procedural-Cave-Generator (MIT).
 - **Proving ground** (Structures mode): obstacle courses to test a character: steps, gaps, stepping stones, a narrow beam, a tunnel, a box field and floating platforms, alone or all in one, with a difficulty level, a seed, start and goal markers. Each course is checked to be crossable (step up, jump, headroom, thin walls). The idea comes from leggedrobotics/terrain-generator (MIT).
 
 ## 0.69.0 — Game Architect
