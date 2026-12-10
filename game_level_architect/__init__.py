@@ -81,6 +81,7 @@ _MODULES = (
     "vehicles",
     "items",
     "buildings",
+    "craft",
     "proving",
     "cave",
     "ui",

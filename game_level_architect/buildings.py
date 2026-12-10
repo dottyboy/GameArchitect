@@ -38,6 +38,22 @@ BUILDING_ITEMS = (
     ('HOUSE', "House", "A small house with a gable roof", (2, 2)),
     ('HOUSE2', "Long house", "A long low house", (2, 1)),
     ('SHOP', "Shop", "A flat-roofed shop with an awning", (2, 1)),
+    ('AIRFIELD', "Airfield", "A runway with a hangar and a control tower", (3, 2)),
+    ('AAGUN', "Anti-aircraft gun", "Twin barrels pointing up, on a turning Head", (1, 2)),
+    ('BARREL', "Barrel", "An explosive barrel", (1, 1)),
+    ('BIOLAB', "Bio lab", "A research hall with tanks", (2, 2)),
+    ('COMMAND', "Forward command", "A bunker hall with antennas", (2, 2)),
+    ('HELIPAD', "Helipad", "A pad with an H and corner lights", (2, 2)),
+    ('IRON', "Iron curtain", "A dome building with a glowing core", (2, 2)),
+    ('KENNEL', "Kennel", "A small hut for dogs", (1, 1)),
+    ('MISSILE', "Missile silo", "A pad with a silo hatch and a missile", (2, 1)),
+    ('CHRONO', "Chronosphere", "A ring of pylons round a core", (2, 2)),
+    ('SAMSITE', "Anti-aircraft missile site", "A rack of angled missile tubes", (2, 1)),
+    ('SUBPEN', "Submarine pen", "A big hall with a dock door", (3, 3)),
+    ('HOSPITAL', "Hospital", "A white building with a cross", (2, 2)),
+    ('COMMS', "Communications centre", "A big hall with a dish and masts", (3, 2)),
+    ('HUT', "Hut", "A small hut", (1, 1)),
+    ('SHED', "Shed", "A small flat-roofed shed", (1, 1)),
 )
 FOOTPRINT = {key: size for key, _label, _text, size in BUILDING_ITEMS}
 GUN_PIVOT = (0.0, 0.0, 1.5)
@@ -161,12 +177,81 @@ def building_pieces(kind, w=None, d=None):
     if kind == 'SHOP':
         return slab + [(B(-3.4, 3.4, -1.5, 1.5, .25, 2.6), 'light'), (B(-3.5, 3.5, -1.6, 1.6, 2.6, 2.9), 'metal'), (B(-3.4, 3.4, -1.95, -1.5, 2.2, 2.4), 'accent'),
                        (B(-2.4, 2.4, -1.55, -1.5, .6, 1.9), 'dark')]
+    if kind == 'AIRFIELD':
+        out = slab + [(B(-5.5, 5.5, 1.2, 3.8, .25, .3), 'dark'), (B(-5.4, 5.4, -.1, .1, .3, .33), 'accent'), (B(-5.5, -1.5, -3.8, 0, .25, 3.4), 'light'),
+                      (B(-5.6, -1.4, -3.9, .1, 3.4, 3.7), 'accent'), (B(-5, -2, -3.85, -3.8, .25, 2.6), 'dark'), (B(3, 4.4, -3.4, -2, .25, 5.6), 'light'), (B(2.7, 4.7, -3.7, -1.7, 5.6, 6.6), 'metal'),
+                      (R((4, -2.7, 6.6), (4, -2.7, 8), .08), 'dark')]
+        for x in (-4.5, -1.5, 1.5, 4.5):
+            out.append((B(x - .5, x + .5, 2.35, 2.65, .3, .34), 'light'))
+        return out
+    if kind == 'AAGUN':
+        return slab + [(R((0, 0, .25), (0, 0, 1.0), 1.5, 1.0, 12), 'metal'), (R((0, 0, .5), (0, 0, .75), 1.45, 1.45, 12), 'accent'), (R((0, 0, 1.0), (0, 0, GUN_PIVOT[2] - .3), .5, sides=10), 'dark')]
+    if kind == 'BARREL':
+        return [(R((0, 0, 0), (0, 0, 1.3), .7, .7, 12), 'accent'), (R((0, 0, .3), (0, 0, .4), .74, .74, 12), 'dark'), (R((0, 0, .9), (0, 0, 1.0), .74, .74, 12), 'dark'), (R((0, 0, 1.3), (0, 0, 1.36), .5, .5, 12), 'metal')]
+    if kind == 'BIOLAB':
+        out = slab + [(B(-3.4, 3.4, -3.2, 2, .25, 3), 'light'), (B(-3.5, 3.5, -3.3, 2.1, 3, 3.3), 'accent'), (B(-1, 1, -3.25, -3.2, .25, 2.2), 'dark')]
+        for x in (-2, 0, 2):
+            out += [(R((x, 3, .25), (x, 3, 3.4), .8, .8, 10), 'metal'), (R((x, 3, 3.4), (x, 3, 3.7), .8, .3, 10), 'dark'), (R((x, 3, 1.4), (x, 3, 2), .85, .85, 10), 'accent')]
+        return out
+    if kind == 'COMMAND':
+        return slab + [(B(-3.6, 3.6, -3.4, 3.4, .25, 2.4), 'metal'), (B(-3.7, 3.7, -3.5, 3.5, 2.4, 2.7), 'accent'), (B(-1.2, 1.2, -3.45, -3.4, .25, 1.8), 'dark'),
+                       (R((2.4, 2.4, 2.7), (2.4, 2.4, 6.5), .1), 'dark'), (R((-2.4, 2.4, 2.7), (-2.4, 2.4, 5), .1), 'dark'), (B(-1.5, 1.5, -.5, 1.5, 2.7, 3.4), 'light')]
+    if kind == 'HELIPAD':
+        out = [(B(-3.8, 3.8, -3.8, 3.8, 0, .25), 'metal'), (B(-2.6, 2.6, -2.6, 2.6, .25, .3), 'dark'), (B(-1.4, -1.0, -1.6, 1.6, .3, .34), 'accent'), (B(1.0, 1.4, -1.6, 1.6, .3, .34), 'accent'),
+               (B(-1.4, 1.4, -.2, .2, .3, .34), 'accent')]
+        for x in (-3.6, 3.6):
+            for y in (-3.6, 3.6):
+                out.append((R((x, y, .25), (x, y, .7), .15, sides=8), 'light'))
+        return out
+    if kind == 'IRON':
+        out = slab + [(B(-3.4, 3.4, -3.4, 3.4, .25, 1.6), 'metal'), (B(-3.5, 3.5, -3.5, 3.5, 1.6, 1.9), 'accent')]
+        out += [(m, 'light') for m in _building_dome(0, 0, 1.9, 2.6, 4, 16)]
+        return out + [(R((0, 0, 4.4), (0, 0, 5.2), .5, .3, 10), 'accent')]
+    if kind == 'KENNEL':
+        return slab + [(B(-1.4, 1.4, -1.3, 1.3, .25, 1.1), 'wood'), (_building_gable(-1.6, 1.6, -1.5, 1.5, 1.1, 1.9), 'accent'), (B(-.5, .5, -1.35, -1.3, .25, .9), 'dark')]
+    if kind == 'MISSILE':
+        return slab + [(B(-3.4, 3.4, -1.6, 1.6, .25, .5), 'metal'), (B(-1.2, 1.2, -1.2, 1.2, .5, .6), 'dark'), (R((0, 0, .6), (0, 0, 3.6), .55, .55, 10), 'light'),
+                       (R((0, 0, 3.6), (0, 0, 4.4), .55, .1, 10), 'accent'), (B(-.8, .8, -.05, .05, .6, 1.4), 'dark'), (B(1.8, 3.2, -1.2, .4, .5, 1.4), 'metal')]
+    if kind == 'CHRONO':
+        out = slab + [(R((0, 0, .25), (0, 0, 1.0), 1.3, 1.3, 12), 'metal'), (R((0, 0, 1.0), (0, 0, 2.4), .55, .55, 10), 'accent')]
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            x, y = math.cos(a) * 3.0, math.sin(a) * 3.0
+            out += [(R((x, y, .25), (x, y, 3.2), .35, .25, 8), 'light'), (R((x, y, 3.2), (x, y, 3.5), .35, .35, 8), 'accent')]
+        return out
+    if kind == 'SAMSITE':
+        out = slab + [(B(-3, 3, -1.4, 1.4, .25, .6), 'metal'), (B(-2.4, 2.4, -.8, .8, .6, 1.0), 'dark')]
+        for x in (-1.6, -.5, .5, 1.6):
+            out.append((R((x, 0.6, 1.0), (x, -1.4, 2.6), .28, .22, 8), 'light'))
+            out.append((R((x, -1.2, 2.45), (x, -1.4, 2.6), .3, .3, 8), 'accent'))
+        return out
+    if kind == 'SUBPEN':
+        return slab + [(B(-5.5, 5.5, -.5, 5.5, .25, 3.4), 'light'), (B(-5.6, 5.6, -.6, 5.6, 3.4, 3.7), 'accent'), (B(-3, 3, -.55, -.5, .25, 2.8), 'dark'), (B(-5.5, 5.5, -5.5, -.5, 0, .35), 'metal'),
+                       (B(-5.5, -5.1, -5.5, -.5, .35, 1.2), 'light'), (B(5.1, 5.5, -5.5, -.5, .35, 1.2), 'light'), (R((4.3, 2, 3.7), (4.3, 2, 6.2), .5, .4, 10), 'dark')]
+    if kind == 'HOSPITAL':
+        return slab + [(B(-3.4, 3.4, -3.2, 3.2, .25, 3), 'light'), (B(-3.5, 3.5, -3.3, 3.3, 3, 3.3), 'metal'), (B(-.5, .5, -3.25, -3.2, 1.2, 2.8), 'accent'), (B(-1.3, 1.3, -3.25, -3.2, 1.7, 2.3), 'accent'),
+                       (B(-1, 1, -3.3, -3.2, .25, 1.0), 'dark'), (B(-3.3, -1.5, 1.2, 3.1, 3.3, 3.9), 'light')]
+    if kind == 'COMMS':
+        out = slab + [(B(-5.4, 5.4, -3.4, 3.4, .25, 3.2), 'light'), (B(-5.5, 5.5, -3.5, 3.5, 3.2, 3.5), 'accent'), (B(-1.5, 1.5, -3.45, -3.4, .25, 2.3), 'dark'),
+                      (R((-3.5, 0, 3.5), (-3.5, 0, 4.2), .35, .3, 8), 'metal'), (R((3.5, 1.5, 3.5), (3.5, 1.5, 8.5), .12), 'dark')]
+        out += [(m, 'metal') for m in _building_dome(-3.5, 0, 4.2, 1.5, 3, 12)]
+        return out + [(R((0, 0, 3.5), (0, 0, 6), .1), 'dark')]
+    if kind == 'HUT':
+        return slab + [(B(-1.5, 1.5, -1.4, 1.4, .25, 1.4), 'wood'), (_building_gable(-1.7, 1.7, -1.6, 1.6, 1.4, 2.3), 'accent'), (B(-.4, .4, -1.45, -1.4, .25, 1.1), 'dark')]
+    if kind == 'SHED':
+        return slab + [(B(-1.6, 1.6, -1.4, 1.4, .25, 1.5), 'light'), (B(-1.7, 1.7, -1.5, 1.5, 1.5, 1.7), 'metal'), (B(-.6, .6, -1.45, -1.4, .25, 1.2), 'dark')]
     raise ValueError("Unknown building %r" % kind)
 
 
 def building_head_pieces(kind):
     """-> the pieces of the part that turns, about its own pivot, and where it fires from; None for a building that has none."""
     B, R = _box, _rod
+    if kind == 'AAGUN':
+        pieces = [(B(-.9, .9, -.7, .9, -.5, .5), 'metal'), (B(-.85, .85, -.75, -.7, -.3, .3), 'accent')]
+        for x in (-.4, .4):
+            pieces.append((R((x, -.6, .1), (x, -2.4, 1.9), .16), 'dark'))
+            pieces.append((R((x, -2.2, 1.7), (x, -2.4, 1.9), .24), 'accent'))
+        return pieces, (0.0, -2.4, 1.9)
     if kind != 'GUNTOWER':
         return None
     pieces = [(B(-1, 1, -.8, 1.1, -.55, .6), 'metal'), (B(-.9, .9, -.85, -.8, -.3, .35), 'accent'), (B(-.4, .4, 1.1, 1.3, -.3, .3), 'dark')]

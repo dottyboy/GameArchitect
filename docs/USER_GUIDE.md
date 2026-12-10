@@ -614,9 +614,15 @@ Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, amm
 
 ### Buildings
 
-The **Building** model kind makes 22 buildings for strategy games, each on a footprint of whole 4 m cells (a construction yard is 3 by 3 cells, a power plant 2 by 2, a silo 1 by 1) and facing -Y: construction yard, power plant, advanced power plant, refinery, barracks, tent barracks, war factory, radar dome, silo, pillbox, camouflaged pillbox, gun tower, flame tower, tesla tower, tech centre, advanced tech centre, repair pad, shipyard, gap generator, house, long house and shop. **Scale** resizes it and **Owner colour** is the accent. The gun tower has a child object **Head** that turns about its own origin, like a turret. The `gla_footprint` property holds the cells; **Export Building** writes one GLB at the origin.
+The **Building** model kind makes 39 buildings for strategy games, each on a footprint of whole 4 m cells (a construction yard is 3 by 3 cells, a power plant 2 by 2, a silo 1 by 1) and facing -Y: construction yard, power plant, advanced power plant, refinery, barracks, tent barracks, war factory, radar dome, silo, pillbox, camouflaged pillbox, gun tower, flame tower, tesla tower, tech centre, advanced tech centre, repair pad, shipyard, gap generator, house, long house, shop, airfield, anti-aircraft gun, barrel, bio lab, forward command, helipad, iron curtain, kennel, missile silo, chronosphere, anti-aircraft missile site, submarine pen, hospital, communications centre, hut and shed. **Scale** resizes it and **Owner colour** is the accent. The gun tower and the anti-aircraft gun have a child object **Head** that turns about its own origin, like a turret. The `gla_footprint` property holds the cells; **Export Building** writes one GLB at the origin.
 
 ![Generated buildings](img/models_buildings.png)
+
+### Ships and aircraft
+
+The **Ship / Aircraft** model kind makes a gunboat, destroyer, cruiser, submarine and landing ship, and a jet fighter, propeller fighter, bomber, spy plane, attack helicopter, helicopter and transport helicopter. They face -Y. A ship floats on z = 0 with its keel below; an aircraft's lowest point is z = 0. Parts that move are child objects with their origin at the pivot: `Turret` (turns about Z) on a ship's main gun, `Rotor` and `Rotor_Aft` (spin about Z) on helicopters and `Propeller` (spins about Y) on the propeller plane. The **Owner colour** is the accent. **Export Ship or Aircraft** writes one GLB.
+
+![Generated ships and aircraft](img/models_craft.png)
 
 ## Tips
 

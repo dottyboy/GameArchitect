@@ -96,6 +96,10 @@ for kind, x, y in (('GENERATOR', -3.2, 0), ('TURRET', 0, 0), ('CONTAINER', 4.2, 
 shot("models_machines.png", (-0.6, 0.9, -0.42), (1.6, 1.2, 1.2), 14, (1400, 620))
 clear()
 for i, (kind, *_rest) in enumerate(g.BUILDING_ITEMS):
-    g.build_building(bpy.context, kind, accent=((0.1, 0.25, 0.6), (0.6, 0.08, 0.05))[(i // 3) % 2], location=((i % 6) * 15, -(i // 6) * 15, 0))
-shot("models_buildings.png", (-0.55, 0.62, -0.56), (37, -22, 3), 105, (1500, 1000))
+    g.build_building(bpy.context, kind, accent=((0.1, 0.25, 0.6), (0.6, 0.08, 0.05))[(i // 3) % 2], location=((i % 8) * 15, -(i // 8) * 15, 0))
+shot("models_buildings.png", (-0.55, 0.62, -0.56), (52, -34, 3), 150, (1600, 1000))
+clear()
+for i, (kind, _name, _text, group, length) in enumerate(g.CRAFT_ITEMS):
+    g.build_craft(bpy.context, kind, accent=(0.1, 0.25, 0.6) if i % 2 else (0.6, 0.08, 0.05), location=((i % 6) * 36, -(i // 6) * 36, 0))
+shot("models_craft.png", (-0.55, 0.62, -0.56), (90, -36, 4), 220, (1500, 700))
 print("RENDERED")
