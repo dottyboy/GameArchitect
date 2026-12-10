@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.72.0 — Paint by hand
 
 - **Paint by hand** (Models mode, any kind): the *Paint by hand* box starts Texture Paint on the selected model with **Mirror X / Y / Z**, a brush colour and size, and *Finish Painting* keeps the textures in the .blend and the exported GLB. Characters and vehicles are painted on their own atlas (left and right limbs share a cell, so a stroke on one limb shows on the other). Weapons, buildings, ships and aircraft get a texture of their own first, unwrapped from their present colours, so the shared swatch atlas is left alone.
 
