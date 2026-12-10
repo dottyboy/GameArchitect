@@ -601,13 +601,16 @@ Tank, armoured carrier, jeep, truck and artillery, with scale, width, length, tu
 
 ### Weapons and pickups
 
-Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, ammo box, armour, key and crate, each with a scale and an accent colour, painted from a small shared atlas.
+Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, ammo box, armour, key and crate, and three big things for a level: turret, container and generator, each with a scale and an accent colour, painted from a small shared atlas.
 
 * A weapon's origin is its grip, the barrel points along -Y, and the empty `Muzzle_…` marks the tip. A pickup stands on its origin.
 * **Right Hand / Left Hand** puts the selected weapon into a generated character's hand. It follows the animations, stays when the character is regenerated and is exported with it.
 * **Export Item** writes one GLB with the item at the origin.
+* A **turret** has a child object **Head** whose origin is the pivot: rotate it about Z to aim, and the empty `Muzzle_Head` under it, on the -Y side, is where it fires from. The export keeps the Head node, so an engine can turn it. A **container** is 6 m long with its doors at the +Y end, and a **generator** is about 1.6 m wide; the accent colour paints the container's body, the turret's stripe and the generator's panel.
 
 ![Generated weapons and pickups](img/models_items.png)
+
+![A generator, a turret and a container](img/models_machines.png)
 
 ## Tips
 

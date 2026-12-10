@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Turret, container and generator** (Models mode, Item): three big things for a level. The turret is a base with a separate **Head** object that turns about its own origin (the pivot), with the muzzle under the head, and it exports as a GLB node tree with a Head node; the container is a 6 m shipping container with corrugated sides and locking bars on its doors; the generator has cooling fins, a control panel and an exhaust. All three stand on their origin and take the accent colour.
+
 ## 0.70.0 — Proving grounds and caves
 
 - **Cave** (Structures mode): a cave from a cellular-automaton map. Random rock is smoothed into chambers, a minimum spanning tree (union-find) joins every chamber by corridors, and the map becomes a floor, walls and ceiling with an uneven floor and ceiling and wobbling walls. Start and goal are the two ends of the longest walk, and a check walks the finished cave (room to stand, slopes it can climb). The method is the one described by AK-Saigyouji/Procedural-Cave-Generator (MIT).

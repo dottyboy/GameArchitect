@@ -14,11 +14,33 @@ for _kind, *_rest in addon.ITEM_ITEMS:
         _tip = _o.children[0]
         if not (_tip.location.y < -0.1 and abs(_tip.location.y - min(v.co.y for v in _o.data.vertices)) < 1e-4):
             _it_muzzle.append(_kind)
+    elif _kind in addon.MACHINES:
+        if abs(_zmin) > 1e-4 or (_kind == 'TURRET') != bool(_o.children):
+            _it_bad.append((_kind, _zmin, len(_o.children)))
     elif abs(_zmin) > 1e-4 or _o.children:
         _it_bad.append((_kind, _zmin))
     bpy.data.objects.remove(_o)
 check("Items: all kinds painted from one atlas, pickups stand on their origin", not _it_bad, str(_it_bad))
 check("Items: a weapon's muzzle marks its front tip", not _it_muzzle, str(_it_muzzle))
+_tur = addon.build_item(bpy.context, 'TURRET', location=(0, 8, 0))
+_head = next(c for c in _tur.children if c.name.startswith("Head"))
+_mz = next(c for c in _head.children if c.name.startswith("Muzzle"))
+_world = lambda o: o.matrix_world.translation
+check("Items: a turret's head sits on its base at the pivot, with the muzzle on the head", abs(_head.location.z - 1.5) < 1e-6 and abs(_world(_head).z - 1.5) < 1e-6
+      and _mz.location.y < -0.9 and len(_head.data.polygons) > 20)
+_head.rotation_euler.z = math.pi / 2
+bpy.context.view_layer.update()
+_off = _world(_mz) - _world(_head)
+check("Items: turning the head swings the muzzle round the pivot", abs(_off.x - 0.95) < 1e-3 and abs(_off.y) < 1e-3 and abs(_off.z) < 1e-3, str(_off))
+_con, _gen = addon.build_item(bpy.context, 'CONTAINER'), addon.build_item(bpy.context, 'GENERATOR')
+_size = lambda o: tuple(round(max(v.co[i] for v in o.data.vertices) - min(v.co[i] for v in o.data.vertices), 2) for i in range(3))
+check("Items: a container is 6 m long and 2.6 m tall, a generator about a metre and a half", _size(_con)[1] > 6.0 and 2.5 < _size(_con)[2] < 2.7 and 1.3 < _size(_gen)[0] < 1.8 and _size(_gen)[2] > 1.4, "%s %s" % (_size(_con), _size(_gen)))
+for _o in (_tur, _con, _gen):
+    for _c in list(_o.children):
+        for _g in list(_c.children):
+            bpy.data.objects.remove(_g)
+        bpy.data.objects.remove(_c)
+    bpy.data.objects.remove(_o)
 _hu = addon.build_humanoid(bpy.context)
 _gun = addon.build_item(bpy.context, 'RIFLE', location=(3, 0, 0))
 addon.equip(bpy.context, _gun, _hu)
@@ -50,6 +72,14 @@ check("Items: exported alone at the origin with its muzzle, and left in the hand
       "translation" not in _node and "rotation" not in _node and len(_gltf["nodes"]) == 2
       and _gun.parent == _hu and max(abs(a - b) for r, s in zip(_gun.matrix_world, _at) for a, b in zip(r, s)) < 1e-5,
       str(_gltf["nodes"]))
+_tur = addon.build_item(bpy.context, 'TURRET')
+addon.export_item(bpy.context, _tur, os.path.join(_it_dir, "t.glb"))
+with open(os.path.join(_it_dir, "t.glb"), "rb") as _f:
+    _glb = _f.read()
+_tn = {n["name"]: n for n in json.loads(_glb[20:20 + int.from_bytes(_glb[12:16], "little")])["nodes"]}
+_hn = next((n for n in _tn if n.startswith("Head")), None)
+check("Items: an exported turret keeps a Head node at its pivot with the muzzle under it",
+      _hn and abs(_tn[_hn]["translation"][1] - 1.5) < 1e-4 and any(n.startswith("Muzzle_Head") for n in _tn) and "children" in _tn[_hn], str(list(_tn)))
 scene.gla_item_kind = 'KEY'
 check("Items: operator", bpy.ops.object.gla_item() == {'FINISHED'} and bpy.context.view_layer.objects.active.get("gla_item") == 'KEY')
 __import__("shutil").rmtree(_it_dir)

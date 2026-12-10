@@ -16,8 +16,13 @@ from .model_textures import _noise, _to_srgb, atlas_material
 
 ITEM_ITEMS = (('PISTOL', "Pistol", "", 0), ('SMG', "Submachine gun", "", 1), ('RIFLE', "Rifle", "", 2), ('LAUNCHER', "Rocket launcher", "", 3),
               ('SWORD', "Sword", "", 4), ('GRENADE', "Grenade", "", 5), ('HEALTH', "Health pack", "", 6), ('AMMO', "Ammo box", "", 7),
-              ('ARMOR', "Armour", "", 8), ('KEY', "Key", "", 9), ('CRATE', "Crate", "", 10))
+              ('ARMOR', "Armour", "", 8), ('KEY', "Key", "", 9), ('CRATE', "Crate", "", 10),
+              ('TURRET', "Turret", "A fixed gun: a base and a head that turns (the Head object, origin at its pivot)", 11),
+              ('CONTAINER', "Container", "A 6 m shipping container with doors at the +Y end", 12),
+              ('GENERATOR', "Generator", "A power generator with cooling fins, a control panel and an exhaust", 13))
 WEAPONS = ('PISTOL', 'SMG', 'RIFLE', 'LAUNCHER', 'SWORD')
+MACHINES = ('TURRET', 'CONTAINER', 'GENERATOR')       # big things for a level; they stand on their origin
+TURRET_PIVOT = (0.0, 0.0, 1.5)                         # where the turret's head turns
 _SWATCHES = ('metal', 'dark', 'wood', 'accent', 'light')
 
 
@@ -100,7 +105,52 @@ def item_pieces(kind):
             for x in (-.39, .33):
                 pieces.append((B(x, x + .06, -.32, .32, z, z + .08), 'dark'))
         return pieces, None
+    if kind == 'TURRET':
+        return [(B(-.8, .8, -.8, .8, 0, .08), 'dark'), (R((0, 0, .08), (0, 0, 1.1), .7, .35, 12), 'metal'), (R((0, 0, .3), (0, 0, .4), .64, .62, 12), 'accent'),
+                (R((0, 0, 1.1), (0, 0, TURRET_PIVOT[2] - .3), .3, sides=12), 'dark')], None
+    if kind == 'CONTAINER':
+        pieces = [(B(-1.2, 1.2, -3.0, 3.0, .12, 2.55), 'accent'), (B(-1.22, 1.22, -3.03, 3.03, 0, .12), 'dark'), (B(-1.22, 1.22, -3.03, 3.03, 2.55, 2.59), 'metal')]
+        for k in range(24):                                     # the corrugated sides
+            y = -2.88 + k * .24
+            for x in (-1.2, 1.2):
+                pieces.append((B(min(x, x * 1.04), max(x, x * 1.04), y, y + .11, .2, 2.46), 'accent'))
+        for x in (-1.2, 1.2):                                   # the frame at the corners and the ends
+            for y in (-3.03, 2.88):
+                pieces.append((B(x - .12, x + .12, y, y + .15, 0, 2.59), 'dark'))
+        for y in (-3.03, 2.88):
+            pieces.append((B(-1.22, 1.22, y, y + .15, 0, .14), 'dark'))
+            pieces.append((B(-1.22, 1.22, y, y + .15, 2.45, 2.59), 'dark'))
+        for x in (-.55, -.2, .2, .55):                          # the locking bars across the doors
+            pieces.append((R((x, 3.0, .12), (x, 3.0, 2.5), .025), 'metal'))
+        pieces.append((B(-.015, .015, 3.0, 3.03, .1, 2.5), 'dark'))
+        return pieces, None
+    if kind == 'GENERATOR':
+        pieces = [(B(-.7, .7, -.45, .45, .2, .95), 'metal'), (B(-.76, -.62, -.55, .55, 0, .2), 'dark'), (B(.62, .76, -.55, .55, 0, .2), 'dark'),
+                  (B(-.4, .4, -.5, -.45, .45, .88), 'accent'), (R((.25, -.5, .7), (.25, -.56, .7), .04), 'dark'), (R((-.25, -.5, .7), (-.25, -.56, .7), .04), 'dark'),
+                  (B(-.3, .3, -.55, -.5, .52, .58), 'light'),
+                  (R((.4, .15, .95), (.4, .15, 1.5), .06), 'dark'), (R((.4, .15, 1.5), (.4, .15, 1.56), .09), 'dark'),
+                  (R((-.45, .1, .95), (-.45, .1, 1.1), .18, sides=12), 'accent'), (R((-.45, .1, 1.1), (-.45, .1, 1.14), .06, sides=8), 'dark')]
+        for k in range(9):                                      # cooling fins along both sides
+            y = -.38 + k * .095
+            for x in (-.7, .7):
+                pieces.append((B(min(x, x * 1.12), max(x, x * 1.12), y, y + .04, .3, .88), 'dark'))
+        for x in (-.55, .55):                                   # the carrying frame
+            pieces.append((R((x, -.4, .95), (x, .4, .95), .018), 'metal'))
+        return pieces, None
     raise ValueError("Unknown item %r" % kind)
+
+
+def head_pieces(kind):
+    """-> the pieces of a part that turns (a turret's head), around its own pivot, and where it fires from; None if the item has no such part."""
+    B, R = _box, _rod
+    if kind != 'TURRET':
+        return None
+    pieces = [(B(-.45, .45, -.42, .45, -.35, .35), 'metal'), (B(-.4, .4, .45, .5, -.25, .25), 'dark'), (B(-.1, .1, -.45, -.42, .1, .27), 'accent'),
+              (B(-.22, .22, -.2, .25, .35, .45), 'dark')]
+    for x in (-.28, .28):                                       # two barrels along -Y
+        pieces.append((R((x, -.42, 0), (x, -.95, 0), .07), 'dark'))
+        pieces.append((R((x, -.88, 0), (x, -.95, 0), .1), 'accent'))
+    return pieces, (0.0, -.95, 0.0)
 
 
 def paint_swatches(accent, size=320, seed=0):
@@ -116,9 +166,7 @@ def paint_swatches(accent, size=320, seed=0):
     return atlas
 
 
-def build_item(context, kind='RIFLE', scale=1.0, accent=(0.75, 0.05, 0.03), location=(0, 0, 0)):
-    """-> the item's object, with a Muzzle empty under it for weapons."""
-    pieces, muzzle = item_pieces(kind)
+def _item_mesh(name, pieces, scale, accent):
     verts, faces, uvs = [], [], []
     for (points, polygons), swatch in pieces:
         low = Vector(map(min, *points))
@@ -138,7 +186,6 @@ def build_item(context, kind='RIFLE', scale=1.0, accent=(0.75, 0.05, 0.03), loca
                          0.05 + 0.9 * (points[k][j] - low[j]) / span[j]) for k in face])
             faces.append(tuple(k + len(verts) for k in face))
         verts += [p * scale for p in points]
-    name = kind.title()
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v) for v in verts], [], faces)
     layer = mesh.uv_layers.new(name="UVMap")
@@ -148,16 +195,35 @@ def build_item(context, kind='RIFLE', scale=1.0, accent=(0.75, 0.05, 0.03), loca
     key = "GLA_Items_%02x%02x%02x" % tuple(int(round(c * 255)) for c in accent)
     mesh.materials.append(bpy.data.materials.get(key) or atlas_material(key, paint_swatches(accent)))
     mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
+    return mesh
+
+
+def _muzzle(context, parent, point, scale):
+    tip = bpy.data.objects.new("Muzzle_" + parent.name, None)
+    tip.empty_display_size = 0.04
+    context.scene.collection.objects.link(tip)
+    tip.parent = parent
+    tip.location = Vector(point) * scale
+
+
+def build_item(context, kind='RIFLE', scale=1.0, accent=(0.75, 0.05, 0.03), location=(0, 0, 0)):
+    """-> the item's object, with a Muzzle empty under it for weapons. A turret has a child object Head that turns about its own origin
+    (the pivot), with the muzzle under the head."""
+    pieces, muzzle = item_pieces(kind)
+    name = kind.title()
+    obj = bpy.data.objects.new(name, _item_mesh(name, pieces, scale, accent))
     obj["gla_item"] = kind
     context.scene.collection.objects.link(obj)
     obj.location = location
     if muzzle:
-        tip = bpy.data.objects.new("Muzzle_" + obj.name, None)
-        tip.empty_display_size = 0.04
-        context.scene.collection.objects.link(tip)
-        tip.parent = obj
-        tip.location = Vector(muzzle) * scale
+        _muzzle(context, obj, muzzle, scale)
+    turning = head_pieces(kind)
+    if turning:
+        head = bpy.data.objects.new("Head", _item_mesh(name + "_Head", turning[0], scale, accent))
+        context.scene.collection.objects.link(head)
+        head.parent = obj
+        head.location = Vector(TURRET_PIVOT) * scale
+        _muzzle(context, head, turning[1], scale)
     context.view_layer.update()
     return obj
 

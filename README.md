@@ -54,7 +54,7 @@ animation libraries from clips you download yourself (none are included).
 <table>
 <tr>
 <td width="50%"><img src="docs/img/models_vehicles.png" alt="Generated tank, armoured carrier, jeep, truck and artillery in camouflage with team colours"><br><sub>Vehicles with turning turrets, barrels and wheels, and a swappable team colour</sub></td>
-<td width="50%"><img src="docs/img/models_items.png" alt="Generated weapons and pickups"><br><sub>Weapons that go into a character's hand, and pickups</sub></td>
+<td width="50%"><img src="docs/img/models_items.png" alt="Generated weapons and pickups"><br><sub>Weapons that go into a character's hand, and pickups; also a turret with a turning head, a container and a generator</sub></td>
 </tr>
 </table>
 

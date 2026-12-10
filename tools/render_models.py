@@ -86,8 +86,12 @@ for i, (kind, _name, _text) in enumerate(g.VEHICLE_ITEMS):
 shot("models_vehicles.png", (-0.65, 0.65, -0.45), (7.3, 4.2, 0.8), 25, (1400, 850))
 
 clear()
-for i, (kind, *_rest) in enumerate(g.ITEM_ITEMS):
+for i, (kind, *_rest) in enumerate(k for k in g.ITEM_ITEMS if k[0] not in g.MACHINES):
     big = {'PISTOL': 2.5, 'SMG': 1.8, 'GRENADE': 3.0, 'KEY': 2.2, 'HEALTH': 1.6, 'AMMO': 1.6, 'ARMOR': 1.3}.get(kind, 1.0)
     g.build_item(bpy.context, kind, scale=big, location=(0, (i % 4) * 1.55, -(i // 4) * 1.05))
 shot("models_items.png", (-1, 0.22, -0.18), (0, 2.25, -0.75), 6.6, (1400, 760))
+clear()
+for kind, x, y in (('GENERATOR', -3.2, 0), ('TURRET', 0, 0), ('CONTAINER', 4.2, 1.5)):
+    g.build_item(bpy.context, kind, accent={'GENERATOR': (0.9, 0.55, 0.05), 'TURRET': (0.7, 0.05, 0.03), 'CONTAINER': (0.1, 0.3, 0.6)}[kind], location=(x, y, 0))
+shot("models_machines.png", (-0.6, 0.9, -0.42), (1.6, 1.2, 1.2), 14, (1400, 620))
 print("RENDERED")
