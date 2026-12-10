@@ -17,6 +17,7 @@ from .vehicles import VEHICLE_CLASSES, VEHICLE_PROPS, _draw_vehicles
 from .items import ITEM_CLASSES, ITEM_PROPS, _draw_items
 from .buildings import BUILDING_CLASSES, BUILDING_PROPS, _draw_buildings
 from .craft import CRAFT_CLASSES, CRAFT_PROPS, _draw_craft
+from .model_textures import PAINT_CLASSES, PAINT_PROPS, _draw_paint
 from .proving import COURSE_CLASSES, COURSE_PROPS
 from .cave import CAVE_CLASSES, CAVE_PROPS
 
@@ -217,9 +218,10 @@ def _draw_world(layout, scene):
     row.operator("object.gla_world_export", text="Export World (glb + maps)", icon='EXPORT')
 
 
-def _draw_models(layout, scene):
+def _draw_models(layout, scene, context=None):
     layout.row(align=True).prop(scene, "gla_model_kind", expand=True)
     {'HUMANOID': _draw_characters, 'VEHICLE': _draw_vehicles, 'ITEM': _draw_items, 'BUILDING': _draw_buildings, 'CRAFT': _draw_craft}[scene.gla_model_kind](layout, scene)
+    _draw_paint(layout, scene, context)
 
 
 def _draw_gameplay(layout, scene):
@@ -265,7 +267,7 @@ def _draw_actions(layout, scene):
     elif mode == 'ANIM':
         _draw_animations(col, scene)
     elif mode == 'MODELS':
-        _draw_models(col, scene)
+        _draw_models(col, scene, bpy.context)
     else:
         big = col.row()
         big.scale_y = 1.4
@@ -349,7 +351,7 @@ class VIEW3D_PT_GLACharacters(bpy.types.Panel):
         return context.scene.gla_mode == 'MODELS'
 
     def draw(self, context):
-        _draw_models(self.layout, context.scene)
+        _draw_models(self.layout, context.scene, context)
 
 
 def _draw_header(self, context):
@@ -360,7 +362,7 @@ def _draw_header(self, context):
 
 
 _CLASSES = (OBJECT_OT_GLAGameReadyExport, OBJECT_OT_GLAWorkspace, OBJECT_OT_GLAWorldGenerate, OBJECT_OT_GLAWorldExport,
-            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES
+            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES + PAINT_CLASSES
 _SCENE_PROPS = {
     "gla_mode": lambda: EnumProperty(name="Mode", items=[item for item, _tab in MODES], default='LEVEL', update=_update_mode,
                                      description="What you are working on: the panels show that mode's tools"),
@@ -387,6 +389,7 @@ def register_modes():
     _SCENE_PROPS.update(ITEM_PROPS)
     _SCENE_PROPS.update(COURSE_PROPS)
     _SCENE_PROPS.update(CAVE_PROPS)
+    _SCENE_PROPS.update(PAINT_PROPS)
     _SCENE_PROPS.update(BUILDING_PROPS)
     _SCENE_PROPS.update(CRAFT_PROPS)
     for name, make in _SCENE_PROPS.items():

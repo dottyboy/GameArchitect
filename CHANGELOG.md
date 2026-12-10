@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Paint by hand** (Models mode, any kind): the *Paint by hand* box starts Texture Paint on the selected model with **Mirror X / Y / Z**, a brush colour and size, and *Finish Painting* keeps the textures in the .blend and the exported GLB. Characters and vehicles are painted on their own atlas (left and right limbs share a cell, so a stroke on one limb shows on the other). Weapons, buildings, ships and aircraft get a texture of their own first, unwrapped from their present colours, so the shared swatch atlas is left alone.
+
 ## 0.71.0 — Buildings, ships and aircraft
 
 - **Ships and aircraft** (Models mode, Ship / Aircraft): a gunboat, destroyer, cruiser, submarine and landing ship, and a jet fighter, propeller fighter, bomber, spy plane, attack helicopter, helicopter and transport helicopter. Parts that move are child objects with their origin at the pivot: `Turret` on ships with a main gun, `Rotor` on helicopters and `Propeller` on the propeller plane. Painted from the item atlas, with the owner's colour as the accent.

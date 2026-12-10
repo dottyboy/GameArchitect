@@ -97,7 +97,7 @@ The full walkthrough is the **[User Guide](docs/USER_GUIDE.md)**.
 | **Plans: whole sites** | A site described as nested data — fortress, farm, hamlet, street, district, walled town, huts, terrace city, rock city — in one of **seven style packs** (or a mix), with regular, round or organic shapes, on a **Geometry Nodes terrain** in six biomes. Stored in the .blend and as JSON. |
 | **Buildings from plans** | **Mansion** from a room plan, **Villa** generator (random plans), **Swan castle**, and a **house traced from a picture** of its floor plan (several pictures for several floors). |
 | **Import** | SVG, DXF or a painted PNG for a whole village; a greyscale **heightmap** for the ground; a floor-plan picture for a house; a **tile-map picture** (a level drawn from square tiles) for a 3D level that keeps its pixel look. |
-| **Models and animations** | Humanoids with a Mixamo-named skeleton, vehicles, weapons and pickups, all with painted textures and GLB export; animation libraries built from your own downloads. |
+| **Models and animations** | Humanoids with a Mixamo-named skeleton, vehicles, weapons and pickups, all with painted textures (and Texture Paint by hand with mirror) and GLB export; animation libraries built from your own downloads. |
 | **Engine export** | glTF/GLB with LODs and collision meshes, gameplay data (spawns, loot, locks and keys), and **game packages**: glb + JSON of walkable areas, rooms, stairs, lights and props — per floor if you like. |
 | **Tested** | 1600+ automated checks (ray-cast passability, grid walk checks, normals, vertex budgets, round-trips) on Blender 4.2 LTS, 5.2 and 5.3. |
 

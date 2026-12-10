@@ -612,6 +612,12 @@ Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, amm
 
 ![A generator, a turret and a container](img/models_machines.png)
 
+### Paint by hand
+
+The **Paint by hand** box at the bottom of the Models panel starts Texture Paint on the selected model (select its armature, root or any part). Set **Mirror** X, Y or Z first: a stroke is repeated on the other side of the object's origin, which sits in the middle of weapons, buildings, ships and aircraft. Pick the brush colour and size in the box (or Blender's own tool header), paint, then press **Finish Painting**: the textures are packed into the .blend and travel in the exported GLB.
+
+Characters and vehicles are painted on their own atlas; a limb and its mirror image share one cell of it, so a stroke on the left arm shows on the right as well. Weapons, buildings, ships and aircraft use one shared swatch atlas, so the first time you paint they get a texture of their own (size in **New texture**), unwrapped with their present colours kept. Regenerating a model makes a new, unpainted one; keep a painted character with *Keep painted texture*.
+
 ### Buildings
 
 The **Building** model kind makes 39 buildings for strategy games, each on a footprint of whole 4 m cells (a construction yard is 3 by 3 cells, a power plant 2 by 2, a silo 1 by 1) and facing -Y: construction yard, power plant, advanced power plant, refinery, barracks, tent barracks, war factory, radar dome, silo, pillbox, camouflaged pillbox, gun tower, flame tower, tesla tower, tech centre, advanced tech centre, repair pad, shipyard, gap generator, house, long house, shop, airfield, anti-aircraft gun, barrel, bio lab, forward command, helipad, iron curtain, kennel, missile silo, chronosphere, anti-aircraft missile site, submarine pen, hospital, communications centre, hut and shed. **Scale** resizes it and **Owner colour** is the accent. The gun tower and the anti-aircraft gun have a child object **Head** that turns about its own origin, like a turret. The `gla_footprint` property holds the cells; **Export Building** writes one GLB at the origin.
