@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.71.0 — Buildings, ships and aircraft
 
 - **Ships and aircraft** (Models mode, Ship / Aircraft): a gunboat, destroyer, cruiser, submarine and landing ship, and a jet fighter, propeller fighter, bomber, spy plane, attack helicopter, helicopter and transport helicopter. Parts that move are child objects with their origin at the pivot: `Turret` on ships with a main gun, `Rotor` on helicopters and `Propeller` on the propeller plane. Painted from the item atlas, with the owner's colour as the accent.
 - **Buildings** (Models mode, Building): 39 buildings for strategy games on footprints of 4 m cells: construction yard, power plants, refinery, barracks, tent, war factory, radar dome, silo, pillbox, bunker, gun tower and anti-aircraft gun (with a turning Head), flame tower, tesla tower, tech centres, repair pad, shipyard, submarine pen, airfield, helipad, missile silo, chronosphere, iron curtain, hospital and more, houses and huts. Painted from the item atlas, with the owner's colour as the accent; Export Building writes one GLB.
