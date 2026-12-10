@@ -612,6 +612,12 @@ Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, amm
 
 ![A generator, a turret and a container](img/models_machines.png)
 
+### Buildings
+
+The **Building** model kind makes 22 buildings for strategy games, each on a footprint of whole 4 m cells (a construction yard is 3 by 3 cells, a power plant 2 by 2, a silo 1 by 1) and facing -Y: construction yard, power plant, advanced power plant, refinery, barracks, tent barracks, war factory, radar dome, silo, pillbox, camouflaged pillbox, gun tower, flame tower, tesla tower, tech centre, advanced tech centre, repair pad, shipyard, gap generator, house, long house and shop. **Scale** resizes it and **Owner colour** is the accent. The gun tower has a child object **Head** that turns about its own origin, like a turret. The `gla_footprint` property holds the cells; **Export Building** writes one GLB at the origin.
+
+![Generated buildings](img/models_buildings.png)
+
 ## Tips
 
 * **Reproduce a bug:** *Debug: Last Generation Params* > *Copy Parameters* copies every setting behind the last generation.

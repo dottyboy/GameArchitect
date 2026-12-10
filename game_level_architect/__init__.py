@@ -80,6 +80,7 @@ _MODULES = (
     "humanoid",
     "vehicles",
     "items",
+    "buildings",
     "proving",
     "cave",
     "ui",

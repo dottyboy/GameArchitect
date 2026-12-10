@@ -94,4 +94,8 @@ clear()
 for kind, x, y in (('GENERATOR', -3.2, 0), ('TURRET', 0, 0), ('CONTAINER', 4.2, 1.5)):
     g.build_item(bpy.context, kind, accent={'GENERATOR': (0.9, 0.55, 0.05), 'TURRET': (0.7, 0.05, 0.03), 'CONTAINER': (0.1, 0.3, 0.6)}[kind], location=(x, y, 0))
 shot("models_machines.png", (-0.6, 0.9, -0.42), (1.6, 1.2, 1.2), 14, (1400, 620))
+clear()
+for i, (kind, *_rest) in enumerate(g.BUILDING_ITEMS):
+    g.build_building(bpy.context, kind, accent=((0.1, 0.25, 0.6), (0.6, 0.08, 0.05))[(i // 3) % 2], location=((i % 6) * 15, -(i // 6) * 15, 0))
+shot("models_buildings.png", (-0.55, 0.62, -0.56), (37, -22, 3), 105, (1500, 1000))
 print("RENDERED")

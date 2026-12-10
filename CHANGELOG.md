@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Buildings** (Models mode, Building): 22 buildings for strategy games on footprints of 4 m cells: construction yard, power plants, refinery, barracks, tent, war factory, radar dome, silo, pillbox, bunker, gun tower (with a turning Head), flame tower, tesla tower, tech centres, repair pad, shipyard, gap generator and three houses. Painted from the item atlas, with the owner's colour as the accent; Export Building writes one GLB.
 - **Turret, container and generator** (Models mode, Item): three big things for a level. The turret is a base with a separate **Head** object that turns about its own origin (the pivot), with the muzzle under the head, and it exports as a GLB node tree with a Head node; the container is a 6 m shipping container with corrugated sides and locking bars on its doors; the generator has cooling fins, a control panel and an exhaust. All three stand on their origin and take the accent colour.
 
 ## 0.70.0 — Proving grounds and caves

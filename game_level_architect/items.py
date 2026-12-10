@@ -317,7 +317,7 @@ class OBJECT_OT_GLAItemExport(bpy.types.Operator):
 
     def execute(self, context):
         obj = context.view_layer.objects.active
-        if obj is None or not obj.get("gla_item"):
+        if obj is None or not (obj.get("gla_item") or obj.get("gla_building")):
             self.report({'ERROR'}, "Select a generated item")
             return {'CANCELLED'}
         try:
