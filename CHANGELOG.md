@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.73.0 — Paint selected faces, symmetric unwrap
+
+- **Unwrap Symmetric** (Paint by hand box): unwraps the selected meshes (along the seams you marked, or automatically when there are none) and lays the UV islands of mirrored parts exactly over each other, per the Mirror X / Y / Z buttons, so one stroke paints both sides. No more stacking islands by hand in the UV editor. For your own meshes; generated characters and vehicles keep their atlas layout.
+- **Paint only selected faces**: starting Paint by hand turns on face masking, so the brush stays on the faces you select, and the new **Fill Selected Faces** button fills every selected face with the brush colour in one click. The Mirror buttons fill the matching faces on the other side too.
+
 ## 0.72.0 — Paint by hand
 
 - **Paint by hand** (Models mode, any kind): the *Paint by hand* box starts Texture Paint on the selected model with **Mirror X / Y / Z**, a brush colour and size, and *Finish Painting* keeps the textures in the .blend and the exported GLB. Characters and vehicles are painted on their own atlas (left and right limbs share a cell, so a stroke on one limb shows on the other). Weapons, buildings, ships and aircraft get a texture of their own first, unwrapped from their present colours, so the shared swatch atlas is left alone.

@@ -616,6 +616,10 @@ Pistol, submachine gun, rifle, rocket launcher, sword, grenade, health pack, amm
 
 The **Paint by hand** box at the bottom of the Models panel starts Texture Paint on the selected model (select its armature, root or any part). Set **Mirror** X, Y or Z first: a stroke is repeated on the other side of the object's origin, which sits in the middle of weapons, buildings, ships and aircraft. Pick the brush colour and size in the box (or Blender's own tool header), paint, then press **Finish Painting**: the textures are packed into the .blend and travel in the exported GLB.
 
+To colour whole faces instead of brushing, select faces (face masking is on while you paint: click faces in Texture Paint, or select them in Edit mode), pick the brush colour and press **Fill Selected Faces**. With Mirror on, the matching faces on the other side are filled as well. The brush itself also stays inside the selected faces.
+
+**Unwrap Symmetric** is for your own symmetric meshes: mark seams if you like, set Mirror, press it, and the UV islands of mirrored parts are laid exactly on top of each other (the other side is the mirror image, so a stroke on one side shows on the other). It unwraps along your seams, or automatically if there are none, and repacks. Do not use it on generated characters and vehicles, which keep their own atlas layout.
+
 Characters and vehicles are painted on their own atlas; a limb and its mirror image share one cell of it, so a stroke on the left arm shows on the right as well. Weapons, buildings, ships and aircraft use one shared swatch atlas, so the first time you paint they get a texture of their own (size in **New texture**), unwrapped with their present colours kept. Regenerating a model makes a new, unpainted one; keep a painted character with *Keep painted texture*.
 
 ### Buildings
