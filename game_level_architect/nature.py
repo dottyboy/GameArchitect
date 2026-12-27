@@ -47,6 +47,14 @@ def _vertex_colour_material(name):
     return mat
 
 
+def _set_active_colour(mesh):
+    """So the solid view (Color: Attribute) and exporters see the vertex colours."""
+    layer = mesh.color_attributes.get("Col")
+    if layer is not None:
+        mesh.color_attributes.active_color = layer
+        mesh.color_attributes.render_color_index = mesh.color_attributes.find("Col")
+
+
 def build_rock(context, kind='BOULDER', seed=1, size=1.0, moss=0.3, detail=4, location=(0, 0, 0)):
     rng = random.Random(seed * 1000 + len(kind))
     bm = bmesh.new()
@@ -102,6 +110,7 @@ def build_rock(context, kind='BOULDER', seed=1, size=1.0, moss=0.3, detail=4, lo
     mesh = bpy.data.meshes.new("Rock_%s_%d" % (kind.title(), seed))
     bm.to_mesh(mesh)
     bm.free()
+    _set_active_colour(mesh)
     mesh.materials.append(_vertex_colour_material("GLA_Rock"))
     obj = bpy.data.objects.new(mesh.name, mesh)
     obj.location = location
@@ -228,6 +237,7 @@ def build_ivy(context, objects, seed=1, density=1.0, height=6.0, max_points=1200
     out.to_mesh(mesh)
     out.free()
     bm.free()
+    _set_active_colour(mesh)
     mesh.materials.append(_vertex_colour_material("GLA_Ivy"))
     obj = bpy.data.objects.new(name, mesh)
     obj["gla_ivy_branches"] = len(branches)

@@ -1,6 +1,7 @@
 # ------------------------------------------------------------------------------
 # Rocks and ivy: closed, standing on the ground, vertex-coloured, reproducible
 # ------------------------------------------------------------------------------
+import bmesh as _bm_mod
 print("\n--- Nature ---")
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
@@ -39,6 +40,9 @@ check("Ivy: grows up the wall, in branches with leaves and vertex colours",
       _ivy is not None and _ivy["gla_ivy_branches"] > 3 and len(_ivy.data.polygons) > 100 and max(_zi) > 1.5 and "Col" in _ivy.data.color_attributes,
       "%d branches, %d faces, top %.2f" % (_ivy["gla_ivy_branches"], len(_ivy.data.polygons), max(_zi)))
 _near = all(abs(v.co.x) <= 3.35 and abs(v.co.y) <= 0.6 and 0 < v.co.z <= 3.35 for v in _ivy.data.vertices)
+check("Rock and ivy: the colour attribute is the active one, so the solid view shows it",
+      _ivy.data.color_attributes.active_color is not None and _ivy.data.color_attributes.active_color.name == "Col"
+      and addon.build_rock(bpy.context, 'PEBBLE', detail=2).data.color_attributes.active_color.name == "Col")
 check("Ivy: stays on the wall (leaves reach a hand's width off it)", _near)
 _ivy2 = addon.build_ivy(bpy.context, [_wall], seed=2, density=1.0, height=3.0)
 check("Ivy: the same seed grows the same ivy", [tuple(v.co) for v in _ivy.data.vertices] == [tuple(v.co) for v in _ivy2.data.vertices])

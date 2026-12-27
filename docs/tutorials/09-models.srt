@@ -1,87 +1,115 @@
 1
-00:00:00,000 --> 00:00:06,650
-Game Architect also generates models for your game: humanoid characters, vehicles, weapons, buildings, ships and aircraft.
+00:00:00,000 --> 00:00:08,240
+Game Architect also generates models for your game: humanoid characters, vehicles, weapons, buildings, ships and aircraft, and also shapes, rocks and ivy.
 
 2
-00:00:07,450 --> 00:00:09,643
+00:00:09,040 --> 00:00:11,221
 Switch to Models mode and choose Humanoid.
 
 3
-00:00:09,643 --> 00:00:14,393
+00:00:11,221 --> 00:00:15,945
 You get a skeleton with Mixamo bone names, in a T pose, with a separate part on every bone.
 
 4
-00:00:14,393 --> 00:00:16,690
+00:00:15,945 --> 00:00:18,230
 Set the height, bulk and gear, and generate.
 
 5
-00:00:17,490 --> 00:00:20,399
-Vehicles include a tank, a jeep, a truck and artillery.
+00:00:19,030 --> 00:00:23,738
+Vehicles come in military and civil kinds: a tank, a jeep, a truck, a car, a bus, a tractor.
 
 6
-00:00:20,399 --> 00:00:25,160
-Turret, barrel and wheels are separate objects, with their pivots where a game turns them.
+00:00:23,738 --> 00:00:28,343
+Choose a body and a weapon to combine them, for example a tanker truck with a machine gun.
 
 7
-00:00:25,960 --> 00:00:32,990
-There are thirty nine buildings for strategy games, each on a footprint of whole four metre cells, with your owner color as the accent.
+00:00:28,343 --> 00:00:30,850
+Random Vehicle picks a whole combination for you.
 
 8
-00:00:33,790 --> 00:00:35,639
-Every model can be painted by hand.
+00:00:31,650 --> 00:00:38,730
+There are thirty nine buildings for strategy games, each on a footprint of whole four metre cells, with your owner color as the accent.
 
 9
-00:00:35,639 --> 00:00:40,500
-The Paint by hand box starts Texture Paint, with mirroring, so one stroke paints both sides.
+00:00:39,530 --> 00:00:43,068
+Shape builds a model from boxes, spheres, cylinders, cones and tori.
 
 10
-00:00:41,300 --> 00:00:49,213
-In Animations mode, clips that you download yourself, for example from Mixamo, are turned into one library, which you can add to a generated character.
+00:00:43,068 --> 00:00:48,115
+Add them, cut one out of another, or keep only where they overlap, and move them like any object.
 
 11
-00:00:49,213 --> 00:00:51,100
-The add-on ships no animation files.
+00:00:48,115 --> 00:00:50,820
+Bake to Mesh turns the result into an ordinary mesh.
 
 12
-00:00:51,900 --> 00:00:53,456
-Characters have many settings.
+00:00:51,620 --> 00:00:54,784
+Rock and Ivy generates rocks in five kinds, with moss on top.
 
 13
-00:00:53,456 --> 00:01:01,080
-Height, shoulders, hips, legs and arms change the body, you can give them four arms, and add gear such as a shoulder pad, a backpack or an antenna.
+00:00:54,784 --> 00:00:58,725
+Select a wall and press Grow Ivy, and ivy climbs it, forks and grows leaves.
 
 14
-00:01:01,880 --> 00:01:08,915
-The item kind makes weapons and pickups, such as a rifle, a sword, a health pack or a key, and also a turret, a container and a generator.
+00:00:58,725 --> 00:00:59,970
+Both export as they are.
 
 15
-00:01:08,915 --> 00:01:11,770
-A weapon can be placed straight into a character's hand.
+00:01:00,770 --> 00:01:02,622
+Every model can be painted by hand.
 
 16
-00:01:12,570 --> 00:01:17,802
-There are also ships and aircraft, from a gunboat and a submarine to a jet fighter and a helicopter.
+00:01:02,622 --> 00:01:07,490
+The Paint by hand box starts Texture Paint, with mirroring, so one stroke paints both sides.
 
 17
-00:01:17,802 --> 00:01:21,830
-Turrets, rotors and propellers are separate parts, ready to move in the game.
+00:01:08,290 --> 00:01:16,211
+In Animations mode, clips that you download yourself, for example from Mixamo, are turned into one library, which you can add to a generated character.
 
 18
-00:01:22,630 --> 00:01:24,311
-You can also use your own parts.
+00:01:16,211 --> 00:01:18,100
+The add-on ships no animation files.
 
 19
-00:01:24,311 --> 00:01:29,880
-Model a mesh, select it, choose which part it replaces, and it survives when you generate the model again.
+00:01:18,900 --> 00:01:20,454
+Characters have many settings.
 
 20
-00:01:30,680 --> 00:01:39,970
-Characters and vehicles get a painted texture atlas with a pattern such as panels, stripes or camouflage, and vehicles have a separate team color material that a game can swap.
+00:01:20,454 --> 00:01:28,070
+Height, shoulders, hips, legs and arms change the body, you can give them four arms, and add gear such as a shoulder pad, a backpack or an antenna.
 
 21
-00:01:40,770 --> 00:01:43,795
-Each model exports to a G L B file, ready for your engine.
+00:01:28,870 --> 00:01:35,941
+The item kind makes weapons and pickups, such as a rifle, a sword, a health pack or a key, and also a turret, a container and a generator.
 
 22
-00:01:43,795 --> 00:01:46,090
+00:01:35,941 --> 00:01:38,810
+A weapon can be placed straight into a character's hand.
+
+23
+00:01:39,610 --> 00:01:44,853
+There are also ships and aircraft, from a gunboat and a submarine to a jet fighter and a helicopter.
+
+24
+00:01:44,853 --> 00:01:48,890
+Turrets, rotors and propellers are separate parts, ready to move in the game.
+
+25
+00:01:49,690 --> 00:01:51,369
+You can also use your own parts.
+
+26
+00:01:51,369 --> 00:01:56,930
+Model a mesh, select it, choose which part it replaces, and it survives when you generate the model again.
+
+27
+00:01:57,730 --> 00:02:06,990
+Characters and vehicles get a painted texture atlas with a pattern such as panels, stripes or camouflage, and vehicles have a separate team color material that a game can swap.
+
+28
+00:02:07,790 --> 00:02:10,815
+Each model exports to a G L B file, ready for your engine.
+
+29
+00:02:10,815 --> 00:02:13,110
 The last video is about exporting and Godot.

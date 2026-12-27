@@ -12,5 +12,5 @@ Ten short videos, one per feature, in English with subtitles.
 | 6 | [A house from a picture](06-house-from-picture.mp4) | 1:32 | [srt](06-house-from-picture.srt) |
 | 7 | [Terrain and worlds](07-terrain-and-worlds.mp4) | 1:34 | [srt](07-terrain-and-worlds.srt) |
 | 8 | [Layout check](08-layout-check.mp4) | 1:41 | [srt](08-layout-check.srt) |
-| 9 | [Models and animations](09-models.mp4) | 1:46 | [srt](09-models.srt) |
+| 9 | [Models and animations](09-models.mp4) | 2:14 | [srt](09-models.srt) |
 | 10 | [Export to Godot](10-export-to-godot.mp4) | 1:37 | [srt](10-export-to-godot.srt) |
