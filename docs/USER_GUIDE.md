@@ -587,9 +587,22 @@ Check the licence of whatever you download. Mixamo clips may be used in a game, 
 
 ## Models: characters and vehicles
 
-**Models** mode has three kinds: **Humanoid**, **Vehicle** and **Item**.
+**Models** mode builds **Humanoid**, **Vehicle**, **Item**, **Building**, **Ship / Aircraft** and **Shape** models.
 
 ![Models mode with a generated humanoid](img/gui_models.png)
+
+### Shape: model from simple forms
+
+**Shape** builds a model from boxes, spheres, cylinders, cones and tori that are joined or cut out of each other.
+
+* **New Shape Model** starts a model at the 3D cursor with one box. The five icons add a shape at the cursor.
+* Every shape is a wire object: move (G), rotate (R), scale (S) and duplicate (Shift+D) it like any object. The model follows while you work.
+* In the list choose **Add**, **Cut** or **Intersect**. The list is read from top to bottom, so a cut only affects the shapes above it. The arrows change the order, **X** removes a shape.
+* **Blend** makes the selected shape flow softly into the ones above it. **Tube** sets the thickness of a torus.
+* **Preview Detail** sets how fine the model is while you work. Switch **Live Update** off if a large model gets slow.
+* **Bake to Mesh** makes an ordinary mesh at **Bake Detail** and hides the shapes (they are not deleted). Paint it, or export it with **Game-Ready**.
+
+Sharp edges come out slightly rounded or uneven; more detail makes this smaller.
 
 ### Humanoids
 
@@ -609,7 +622,10 @@ Fingers are not animated.
 
 ### Vehicles
 
-Tank, armoured carrier, jeep, truck and artillery, with scale, width, length, turret and barrel factors, a paint pattern, a paint colour and a **team** colour.
+Military: tank, armoured carrier, jeep, truck, artillery, anti-aircraft and rocket launcher. Civil: car, van, bus and tractor. Scale, width, length, turret and barrel factors, a paint pattern, a paint colour and a **team** colour.
+
+* **Combinations:** under the vehicle choose a **Body** (cargo bed, flatbed, box, tank) and a **Weapon** (cannon, machine gun, twin gun, rockets) to put on any chassis: a tanker truck, a jeep with rockets, a tank with a twin gun. *The vehicle's own* keeps what it comes with. A twin gun or rocket pod adds `Barrel2` to the turret.
+* **Random Vehicle** picks chassis, body, weapon and paint for the chosen mood (Any, Civil, Military). Civil vehicles are unarmed and plain; the Paint seed it shows reproduces the result.
 
 * The parts are separate objects with their pivot where the game turns them: `Turret` about the vertical axis, `Barrel` (child of the turret) tilting about X, each `Wheel_*` about its axle. Tracks are fixed bands.
 * One painted atlas, both sides mirrored. The team colour is a material of its own (`GLA_Team_…`), so a game can swap it per player.

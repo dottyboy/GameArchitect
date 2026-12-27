@@ -15,6 +15,7 @@ from .animations import ANIMATION_CLASSES, ANIMATION_PROPS, _draw_animations
 from .humanoid import HUMANOID_CLASSES, HUMANOID_PROPS, _draw_characters
 from .vehicles import VEHICLE_CLASSES, VEHICLE_PROPS, _draw_vehicles
 from .items import ITEM_CLASSES, ITEM_PROPS, _draw_items
+from .shapes import SHAPE_CLASSES, SHAPE_PROPS, _draw_shapes, register_shapes, unregister_shapes
 from .buildings import BUILDING_CLASSES, BUILDING_PROPS, _draw_buildings
 from .craft import CRAFT_CLASSES, CRAFT_PROPS, _draw_craft
 from .model_textures import PAINT_CLASSES, PAINT_PROPS, _draw_paint
@@ -220,7 +221,7 @@ def _draw_world(layout, scene):
 
 def _draw_models(layout, scene, context=None):
     layout.row(align=True).prop(scene, "gla_model_kind", expand=True)
-    {'HUMANOID': _draw_characters, 'VEHICLE': _draw_vehicles, 'ITEM': _draw_items, 'BUILDING': _draw_buildings, 'CRAFT': _draw_craft}[scene.gla_model_kind](layout, scene)
+    {'HUMANOID': _draw_characters, 'VEHICLE': _draw_vehicles, 'ITEM': _draw_items, 'BUILDING': _draw_buildings, 'CRAFT': _draw_craft, 'SHAPE': _draw_shapes}[scene.gla_model_kind](layout, scene)
     _draw_paint(layout, scene, context)
 
 
@@ -362,7 +363,7 @@ def _draw_header(self, context):
 
 
 _CLASSES = (OBJECT_OT_GLAGameReadyExport, OBJECT_OT_GLAWorkspace, OBJECT_OT_GLAWorldGenerate, OBJECT_OT_GLAWorldExport,
-            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES + PAINT_CLASSES
+            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES + PAINT_CLASSES + SHAPE_CLASSES
 _SCENE_PROPS = {
     "gla_mode": lambda: EnumProperty(name="Mode", items=[item for item, _tab in MODES], default='LEVEL', update=_update_mode,
                                      description="What you are working on: the panels show that mode's tools"),
@@ -392,6 +393,8 @@ def register_modes():
     _SCENE_PROPS.update(PAINT_PROPS)
     _SCENE_PROPS.update(BUILDING_PROPS)
     _SCENE_PROPS.update(CRAFT_PROPS)
+    _SCENE_PROPS.update(SHAPE_PROPS)
+    register_shapes()
     for name, make in _SCENE_PROPS.items():
         setattr(bpy.types.Scene, name, make())
     for cls in _CLASSES:
@@ -400,6 +403,7 @@ def register_modes():
 
 
 def unregister_modes():
+    unregister_shapes()
     bpy.types.VIEW3D_HT_header.remove(_draw_header)
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)

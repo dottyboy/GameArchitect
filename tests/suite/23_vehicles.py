@@ -71,3 +71,39 @@ check("Vehicle: operator", bpy.ops.object.gla_vehicle(new=True) == {'FINISHED'} 
 __import__("shutil").rmtree(_ve_dir)
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
+
+# chassis x body x weapon, and the random generator
+_ve_bad = []
+for _kind in ('TANK', 'JEEP', 'TRUCK', 'CAR', 'BUS', 'LAUNCHER'):
+    for _body in ('AUTO', 'NONE', 'CARGO', 'FLAT', 'BOX', 'TANK'):
+        for _weapon in ('AUTO', 'NONE', 'CANNON', 'MG', 'TWIN', 'ROCKETS'):
+            _v = addon.build_vehicle(bpy.context, _kind, body=_body, weapon=_weapon)
+            _p = _ve_parts(_v)
+            _low = min(p.z for o in _p.values() for p in _ve_pts(o))
+            _armed = (addon.vehicles._DEFAULTS[_kind][1] if _weapon == 'AUTO' else _weapon) != 'NONE'
+            if abs(_low) > 0.02 or ("Barrel" in _p) != _armed:
+                _ve_bad.append((_kind, _body, _weapon, round(_low, 3), "Barrel" in _p))
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+check("Vehicle: every chassis takes every body and weapon, on the ground, barrel only with a weapon", not _ve_bad, str(_ve_bad[:6]))
+_v = addon.build_vehicle(bpy.context, 'TANK', weapon='TWIN')
+_p = _ve_parts(_v)
+check("Vehicle: a twin gun has two barrels on the turret", {"Barrel", "Barrel2"} <= set(_p) and _p["Barrel2"].parent == _p["Turret"]
+      and abs(_p["Barrel"].location.x + _p["Barrel2"].location.x) < 1e-5 and _p["Barrel"].location.x != 0)
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+_v = addon.build_vehicle(bpy.context, 'TRUCK', body='TANK', weapon='MG')
+_p = _ve_parts(_v)
+check("Vehicle: a tanker truck has a cab, a cylinder cargo and a gun above it",
+      {"Cab", "Cargo", "Turret"} <= set(_p) and _p["Turret"].matrix_world.translation.z > _p["Cargo"].matrix_world.translation.z)
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+_r1, _r2 = addon.random_vehicle(7, 'ANY'), addon.random_vehicle(7, 'ANY')
+check("Vehicle: the same seed gives the same random vehicle", _r1 == _r2)
+check("Vehicle: civil vehicles are unarmed, military ones from the military list",
+      all(addon.random_vehicle(i, 'CIVIL')["weapon"] == 'NONE' and addon.random_vehicle(i, 'CIVIL')["kind"] in addon.CIVIL_KINDS
+          and addon.random_vehicle(i, 'MILITARY')["kind"] in addon.MILITARY_KINDS for i in range(60)))
+check("Vehicle: the random generator makes a vehicle", bpy.ops.object.gla_vehicle_random() == {'FINISHED'}
+      and sum(1 for o in bpy.data.objects if o.get("gla_vehicle")) == 1)
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)

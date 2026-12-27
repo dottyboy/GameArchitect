@@ -98,7 +98,9 @@ scene = bpy.context.scene
 # The checks live in tests/suite/. The parts run in name order in this one namespace:
 # later parts build on the scene and variables of earlier ones.
 SUITE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "suite")
-for _part in sorted(f for f in os.listdir(SUITE_DIR) if f.endswith(".py")):
+# GLA_SUITE_ONLY="10_,23_,33_" runs only the parts whose names contain one of these (quick runs while developing).
+_only = [x for x in os.environ.get("GLA_SUITE_ONLY", "").split(",") if x]
+for _part in sorted(f for f in os.listdir(SUITE_DIR) if f.endswith(".py") and (not _only or any(x in f for x in _only))):
     _path = os.path.join(SUITE_DIR, _part)
     with open(_path, encoding="utf-8") as _f:
         exec(compile(_f.read(), _path, "exec"), globals())
