@@ -81,6 +81,7 @@ _MODULES = (
     "vehicles",
     "items",
     "shapes",
+    "nature",
     "buildings",
     "craft",
     "proving",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Models → Rock / Ivy**: five generated rocks (pebble, boulder, granite, slab, column) with moss on the upward faces, and ivy that grows up the selected walls, towers or trunks. Both are coloured with vertex colours, so they export to glTF as they are.
 - **Models → Vehicle**: six new vehicles (anti-aircraft, rocket launcher, car, van, bus, tractor); any chassis can take a body (cargo, flatbed, box, tank) and a weapon (cannon, machine gun, twin gun, rockets); a Random Vehicle button with Civil / Military / Any.
 - **Shape**: the live update looks only at the models that changed instead of every object in the scene, so a big scene no longer slows down while you work.
 - **Models → Shape**: model from boxes, spheres, cylinders, cones and tori -- add, cut or intersect them with a soft blend, move them like any object and bake the result to a mesh.

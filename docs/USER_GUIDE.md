@@ -587,7 +587,7 @@ Check the licence of whatever you download. Mixamo clips may be used in a game, 
 
 ## Models: characters and vehicles
 
-**Models** mode builds **Humanoid**, **Vehicle**, **Item**, **Building**, **Ship / Aircraft** and **Shape** models.
+**Models** mode builds **Humanoid**, **Vehicle**, **Item**, **Building**, **Ship / Aircraft**, **Shape** and **Rock / Ivy** models.
 
 ![Models mode with a generated humanoid](img/gui_models.png)
 
@@ -603,6 +603,12 @@ Check the licence of whatever you download. Mixamo clips may be used in a game, 
 * **Bake to Mesh** makes an ordinary mesh at **Bake Detail** and hides the shapes (they are not deleted). Paint it, or export it with **Game-Ready**.
 
 Sharp edges come out slightly rounded or uneven; more detail makes this smaller.
+
+### Rocks and ivy
+
+* **Generate Rock** makes a pebble, boulder, granite, slab or column at the 3D cursor. **Size**, **Moss** (green on the upward faces), **Seed** and **Detail** (3 is light, 5 smooth). It rests a little below z = 0, so it sits in the ground.
+* **Grow Ivy** grows ivy over the selected mesh objects: it starts at the foot of the walls, climbs, forks and carries leaves. **Density**, **Height** and **Seed** change it. The ivy is a separate object, so delete it to start again. A thick ivy has many faces; lower **Density** for a game.
+* Both are coloured with vertex colours (no texture needed), so **Game-Ready** exports them as they are.
 
 ### Humanoids
 
