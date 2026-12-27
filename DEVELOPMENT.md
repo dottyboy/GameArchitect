@@ -1277,6 +1277,8 @@ Roughly ordered by how directly they build on what already exists:
 
 ## 5. Notes for whoever (including future-me) picks this up
 
+**Quick and remote test runs.** `GLA_SUITE_ONLY="10_,23_" ./run_blender_tests.sh` runs only the suite parts whose file names contain one of those strings (always include `10_`, which defines the fake layout the panel checks use). `tools/remote_tests.sh` copies the project to the home server and runs the whole suite there (about 12 minutes, the same as here, so it frees this machine rather than saving time); it takes the same `GLA_SUITE_ONLY`.
+
 - **The locked backup** (`Desktop/levelArchitect_v2.py`, one level up from this folder) is a
   frozen snapshot from when the addon first reached a stable, workable state. Never edit it —
   it's the rollback point. All active work happens in `BlenderLevelArchitect/levelArchitect_v2.py`.
