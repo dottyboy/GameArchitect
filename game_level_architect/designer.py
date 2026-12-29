@@ -1392,7 +1392,7 @@ def _draw_designer(layout, scene):
     row.prop(scene, "gla_skel_socket", text="")
     row.operator("object.gla_skel_socket", icon='EMPTY_ARROWS')
     col = layout.column(align=True)
-    col.label(text="3. Generate")
+    col.label(text="3. Paint and build")
     col.prop(scene, "gla_skel_colour", text="Paint")
     big = layout.row()
     big.scale_y = 1.4
