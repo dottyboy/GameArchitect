@@ -604,6 +604,15 @@ Check the licence of whatever you download. Mixamo clips may be used in a game, 
 
 Sharp edges come out slightly rounded or uneven; more detail makes this smaller.
 
+### Draw a Vehicle
+
+Instead of choosing a kind, you draw the vehicle and the shell is built around it.
+
+* **New Skeleton** puts a starting skeleton at the 3D cursor (sports car, sedan, bus or airboat). It is a set of **boxes** (stations) standing across the vehicle, and **points** (sockets).
+* **Stretch the boxes** with S (width, height) and move them with G (along the length, up and down); the front is -Y. Each box is one cross-section, and the shell flows smoothly through all of them, so a bus nose or a fastback roof is just a few boxes. Select a box and change its custom property **gla_round** for the section: 2 is an ellipse, 6 is almost a rectangle. **Add Station** puts a new box at the 3D cursor, shaped like the shell is there now.
+* **Add Socket** puts a typed point at the 3D cursor: **Wheel** (its size is the radius), **Door**, **Light**, **Propeller** (custom property **gla_blades**) or **Coupling** (where a trailer hooks on). Points left of the centre line are mirrored to the right; set the custom property **gla_mirror** to off if you place both sides yourself. Wheels get an arch cut in the shell, doors follow the curve of the side and hang on their front edge, and a propeller spins around Y.
+* **Generate** builds the model: a smooth **Body** with window bands and every socket as a part of its own, with its pivot, so the doors and wheels can move in the game. Press it again after changing the skeleton; the previous model is replaced. The paint colour is a vertex colour, so **Game-Ready** exports it as it is.
+
 ### Rocks and ivy
 
 * **Generate Rock** makes a pebble, boulder, granite, slab or column at the 3D cursor. **Size**, **Moss** (green on the upward faces), **Seed** and **Detail** (3 is light, 5 smooth). It rests a little below z = 0, so it sits in the ground.

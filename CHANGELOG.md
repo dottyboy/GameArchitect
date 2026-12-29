@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Models → Draw a Vehicle**: draw the vehicle instead of choosing a kind. A skeleton of boxes (cross-sections you stretch and move) and typed points (wheel, door, light, propeller, coupling) becomes a smooth shell with window bands, wheel arches, doors that follow the curve and a part with its own pivot for every point. Starts from a sports car, sedan, bus or airboat.
+
 ## 0.75.0 — shapes, rocks and ivy, more vehicles
 
 - **Models → Rock / Ivy**: five generated rocks (pebble, boulder, granite, slab, column) with moss on the upward faces, and ivy that grows up the selected walls, towers or trunks. Both are coloured with vertex colours, so they export to glTF as they are.

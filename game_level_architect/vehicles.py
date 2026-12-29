@@ -501,7 +501,7 @@ def _factor(name):
 
 VEHICLE_CLASSES = (OBJECT_OT_GLAVehicle, OBJECT_OT_GLAVehicleRandom, OBJECT_OT_GLAVehiclePart, OBJECT_OT_GLAVehicleExport)
 VEHICLE_PROPS = {
-    "gla_model_kind": lambda: EnumProperty(name="Model", items=(('HUMANOID', "Humanoid", ""), ('VEHICLE', "Vehicle", ""), ('ITEM', "Item", ""), ('BUILDING', "Building", ""), ('CRAFT', "Ship / Aircraft", ""), ('SHAPE', "Shape", ""), ('NATURE', "Rock / Ivy", "")), default='HUMANOID'),
+    "gla_model_kind": lambda: EnumProperty(name="Model", items=(('HUMANOID', "Humanoid", ""), ('VEHICLE', "Vehicle", ""), ('ITEM', "Item", ""), ('BUILDING', "Building", ""), ('CRAFT', "Ship / Aircraft", ""), ('SHAPE', "Shape", ""), ('NATURE', "Rock / Ivy", ""), ('DESIGN', "Draw a Vehicle", "")), default='HUMANOID'),
     "gla_veh_kind": lambda: EnumProperty(name="Vehicle", items=VEHICLE_ITEMS, default='TANK'),
     "gla_veh_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='AUTO'),
     "gla_veh_weapon": lambda: EnumProperty(name="Weapon", items=WEAPON_ITEMS, default='AUTO'),
