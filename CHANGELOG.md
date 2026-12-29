@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Models → Draw a Vehicle**: draw the vehicle instead of choosing a kind. A skeleton of boxes (cross-sections you stretch and move) and typed points (wheel, door, light, propeller, coupling) becomes a smooth shell with window bands, wheel arches, doors that follow the curve and a part with its own pivot for every point. Starts from a sports car, sedan, bus or airboat.
+- **Models → Draw a Vehicle**: draw the vehicle instead of choosing a kind. A skeleton of boxes (cross-sections you stretch and move) and typed points (wheel, door, light, propeller, coupling) becomes a smooth shell with window bands, wheel arches, doors that follow the curve and a part with its own pivot for every point. Besides wheels there is running gear: caterpillar tracks, skis, rail bogies and jointed legs, each with parts that can move (sprockets, wheels, shins). Starts from a sports car, sedan, bus, airboat, tracked vehicle, snow sled, rail car or walker.
 
 ## 0.75.0 — shapes, rocks and ivy, more vehicles
 

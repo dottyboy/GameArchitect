@@ -15,18 +15,24 @@ from bpy.props import EnumProperty, FloatVectorProperty
 from mathutils import Vector
 
 from .nature import _select, _set_active_colour, _vertex_colour_material
-from .vehicles import _wheel
+from .vehicles import _prism, _wheel
 
 SOCKET_ITEMS = (('WHEEL', "Wheel", "A wheel; its size is the radius"), ('DOOR', "Door", "A door that opens around its front edge"),
                 ('LIGHT', "Light", "A head or tail light"), ('PROPELLER', "Propeller", "A propeller or fan that spins around Y"),
-                ('COUPLING', "Coupling", "Where a trailer or another unit hooks on"))
+                ('COUPLING', "Coupling", "Where a trailer or another unit hooks on"),
+                ('TRACK', "Track", "A caterpillar track beside the body; size is the sprocket radius, gla_length its length"),
+                ('SKI', "Ski", "A ski on a strut; size is half its length; its foot is the point"),
+                ('BOGIE', "Rail bogie", "Four rail wheels on a frame; size is the wheel radius, gla_gauge the track gauge"),
+                ('LEG', "Leg", "A two-jointed leg; size is its length, the hip is the point"))
 PRESET_ITEMS = (('SPORTS', "Sports car", "Low fastback with wide rear wings"), ('SEDAN', "Sedan", "Four doors and a boot"),
-                ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"))
+                ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"),
+                ('TRACKED', "Tracked", "A boxy hull on two caterpillar tracks"), ('SNOW', "Snow sled", "Skis in front, a track behind"),
+                ('RAILCAR', "Rail car", "A long car on two bogies with couplings"), ('WALKER', "Walker", "A body on four jointed legs"))
 RING = 40
 _GLASS = (0.04, 0.08, 0.12)
 _TYRE = (0.03, 0.03, 0.035)
 _STEEL = (0.18, 0.18, 0.2)
-_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15}
+_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5}
 
 # (y, zc, half width, half height, roundness) per station; sockets (kind, x, y, z, size)
 _PRESETS = {
@@ -45,6 +51,16 @@ _PRESETS = {
     'AIRBOAT': ([(-2.5, 0.3, 0.25, 0.12, 3.0), (-1.8, 0.38, 0.7, 0.2, 3.0), (-0.8, 0.5, 0.8, 0.32, 3.0), (0.0, 0.6, 0.7, 0.42, 3.0),
                  (1.2, 0.6, 0.62, 0.4, 3.0), (2.0, 0.45, 0.7, 0.28, 3.0), (2.5, 0.4, 0.7, 0.2, 3.0)],
                 [('PROPELLER', 0.0, 2.75, 0.95, 0.7)]),
+    'TRACKED': ([(-2.6, 0.8, 0.9, 0.28, 4.0), (-2.0, 0.9, 1.2, 0.4, 5.0), (2.0, 0.9, 1.2, 0.4, 5.0), (2.6, 0.85, 1.0, 0.35, 4.0)],
+                [('TRACK', 1.75, 0.0, 0.5, 0.5, {'gla_length': 5.4}), ('LIGHT', 0.6, -2.55, 0.85, 0.1)]),
+    'SNOW': ([(-1.2, 0.55, 0.3, 0.18, 3.0), (-0.6, 0.65, 0.38, 0.28, 3.0), (0.4, 0.7, 0.4, 0.3, 3.0), (1.2, 0.6, 0.35, 0.22, 3.0)],
+             [('SKI', 0.65, -0.7, 0.0, 0.8), ('TRACK', 0.0, 0.7, 0.3, 0.3, {'gla_length': 1.5}), ('LIGHT', 0.25, -1.15, 0.6, 0.08)]),
+    'RAILCAR': ([(-7.0, 2.3, 1.1, 1.1, 5.0), (-6.4, 2.4, 1.35, 1.25, 5.0), (0.0, 2.4, 1.4, 1.3, 6.0), (6.4, 2.4, 1.35, 1.25, 5.0),
+                 (7.0, 2.3, 1.1, 1.1, 5.0)],
+                [('BOGIE', 0.0, -4.8, 0.45, 0.45), ('BOGIE', 0.0, 4.8, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2),
+                 ('COUPLING', 0.0, 7.3, 1.0, 0.2), ('DOOR', 1.4, -5.0, 1.9, 1.1), ('LIGHT', 0.6, -6.95, 1.4, 0.15)]),
+    'WALKER': ([(-1.6, 2.3, 0.6, 0.4, 2.5), (-0.8, 2.3, 1.0, 0.6, 3.0), (0.8, 2.3, 1.0, 0.6, 3.0), (1.6, 2.3, 0.6, 0.4, 2.5)],
+               [('LEG', 1.0, -0.8, 2.0, 2.0), ('LEG', 1.0, 0.8, 2.0, 2.0), ('LIGHT', 0.35, -1.55, 2.4, 0.12)]),
 }
 
 
@@ -69,7 +85,8 @@ def read_skeleton(root):
                              'n': float(obj.get("gla_round", 3.0))})
         elif obj.get("gla_socket"):
             sockets.append({'kind': obj["gla_socket"], 'pos': Vector(obj.location), 'size': obj.empty_display_size,
-                            'mirror': bool(obj.get("gla_mirror", True)), 'blades': int(obj.get("gla_blades", 3))})
+                            'mirror': bool(obj.get("gla_mirror", True)), 'blades': int(obj.get("gla_blades", 3)),
+                            'length': float(obj.get("gla_length", 0.0)), 'gauge': float(obj.get("gla_gauge", 1.435))})
     return stations, sockets
 
 
@@ -155,6 +172,45 @@ def _ellipsoid(rx, ry, rz, seg=10, rings=6):
     last = 2 + (rings - 2) * seg
     faces += [(1, last + k, last + (k + 1) % seg) for k in range(seg)]
     return verts, _orient(verts, faces)
+
+
+def _limb(p0, p1, w0, w1):
+    """A square-section post from p0 to p1, w0 wide at p0 and w1 at p1."""
+    d = Vector(p1) - Vector(p0)
+    d = d.normalized() if d.length > 1e-9 else Vector((0, 0, 1))
+    a = d.cross(Vector((1, 0, 0)) if abs(d.x) < 0.9 else Vector((0, 1, 0))).normalized()
+    b = d.cross(a)
+    verts = [Vector(p) + (a * sx + b * sy) * (w / 2) for p, w in ((p0, w0), (p1, w1)) for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    return verts, _orient(verts, faces)
+
+
+def _merge(*meshes):
+    verts, faces = [], []
+    for v, f in meshes:
+        faces += [tuple(i + len(verts) for i in face) for face in f]
+        verts += v
+    return verts, faces
+
+
+def _band(radius, span, width):
+    """The run of a track around two sprockets (open at the sides), seen from +X: (y, z) around the centre."""
+    arc = [math.pi / 2 + math.pi * k / 8 for k in range(9)]
+    outer = [(-span / 2 + radius * math.cos(a), radius * math.sin(a)) for a in arc] + [(span / 2 - radius * math.cos(a), -radius * math.sin(a)) for a in arc]
+    n = len(outer)
+    verts = [Vector((x, y, z)) for x in (-width / 2, width / 2) for y, z in outer]
+    faces = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    return verts, _orient_open(verts, faces)
+
+
+def _orient_open(verts, faces):
+    """Faces of an open band point away from its axis."""
+    out = []
+    for f in faces:
+        c = sum((verts[i] for i in f), Vector()) / len(f)
+        n = (verts[f[1]] - verts[f[0]]).cross(verts[f[2]] - verts[f[1]])
+        out.append(f if n.dot(Vector((0, c.y, c.z))) >= 0 else tuple(reversed(f)))
+    return out
 
 
 def _door_patch(st, y, z, width, sd, n=6):
@@ -266,6 +322,9 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
     def add(name, pivot, mesh, tint, smooth=False):
         parts[name] = ("Body", Vector(pivot), mesh[0], mesh[1], [tint] * len(mesh[1]), smooth)
 
+    def add_child(name, parent, pivot, mesh, tint):
+        parts[name] = (parent, Vector(pivot), mesh[0], mesh[1], [tint] * len(mesh[1]), False)
+
     taken = {}
     for s, pos, side in entries:
         kind = s['kind']
@@ -290,6 +349,37 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
             add(name, pos, _ellipsoid(size, size * 0.6, size * 0.8), (0.95, 0.9, 0.6) if front else (0.7, 0.03, 0.02))
         elif kind == 'PROPELLER':
             add(name, pos, _propeller(size, s['blades']), _STEEL)
+        elif kind == 'TRACK':
+            length = s['length'] or size * 5
+            span = max(0.2, length - 2 * size)
+            w = size * 0.9
+            add(name, pos, _band(size, span, w), (0.05, 0.05, 0.05))
+            for k, sy in enumerate((-span / 2, span / 2), 1):
+                add_child("%s_Wheel%d" % (name, k), name, pos + Vector((0, sy, 0)), _wheel(size * 0.85, w * 0.8, 14), _STEEL)
+        elif kind == 'SKI':
+            half = size
+            w = max(0.1, half * 0.2)
+            profile = [(-half, 0.15), (-half * 0.8, 0.0), (half, 0.0), (half, 0.05), (-half * 0.8, 0.06), (-half + 0.02, 0.17)]
+            ski = _prism(profile, -w / 2, w / 2)
+            sec = section(st, pos.y)
+            dx = math.copysign(min(abs(pos.x), sec['hw'] * 0.5), pos.x) - pos.x if side else 0.0
+            strut = _limb((0, 0, 0.04), (dx, 0, sec['zc'] - sec['hh'] + 0.1 - pos.z), 0.07, 0.07)
+            add(name, pos, _merge((ski[0], _orient(ski[0], ski[1])), strut), _STEEL)
+        elif kind == 'BOGIE':
+            gauge, axle = s['gauge'], size * 1.6
+            frame = _merge(_box(-gauge / 2 - 0.12, gauge / 2 + 0.12, -axle - 0.2, axle + 0.2, size * 0.9, size * 1.25),
+                           *[_box(sx * gauge / 2 - 0.04, sx * gauge / 2 + 0.04, -axle, axle, size * 0.75, size * 0.95) for sx in (-1, 1)])
+            add(name, pos, frame, _STEEL)
+            for k, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1):
+                add_child("%s_Wheel%d" % (name, k), name, pos + Vector((sx * gauge / 2, sy * axle, 0)), _wheel(size, size * 0.3, 16), _TYRE)
+        elif kind == 'LEG':
+            a = size * 0.534
+            d = a * 0.35
+            v = math.sqrt(a * a - d * d)
+            w = max(0.1, size * 0.11)
+            add(name, pos, _limb((0, 0, 0), (0, -d, -v), w * 1.2, w), _STEEL)
+            shin = _merge(_limb((0, 0, 0), (0, d, -v + 0.15 * w), w, w * 0.8), _box(-w * 0.9, w * 0.9, d - 1.6 * w, d + 0.9 * w, -v, -v + 0.3 * w))
+            add_child(name + "_Shin", name, pos + Vector((0, -d, -v)), shin, _STEEL)
         elif kind == 'COUPLING':
             add(name, pos, _box(-size * 0.3, size * 0.3, -size, size, -size * 0.3, size * 0.3), _STEEL)
     return parts
@@ -357,9 +447,10 @@ def _add_station(context, root, y, x, zc, hw, hh, n):
     return obj
 
 
-def _add_socket(context, root, kind, pos, size, mirror=True):
+def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
     obj = bpy.data.objects.new(kind.title(), None)
-    obj.empty_display_type = {'WHEEL': 'CIRCLE', 'DOOR': 'ARROWS', 'LIGHT': 'SPHERE', 'PROPELLER': 'CIRCLE', 'COUPLING': 'PLAIN_AXES'}[kind]
+    obj.empty_display_type = {'WHEEL': 'CIRCLE', 'DOOR': 'ARROWS', 'LIGHT': 'SPHERE', 'PROPELLER': 'CIRCLE', 'COUPLING': 'PLAIN_AXES',
+                                'TRACK': 'CUBE', 'SKI': 'SINGLE_ARROW', 'BOGIE': 'CUBE', 'LEG': 'CONE'}[kind]
     obj.empty_display_size = size
     if kind == 'WHEEL':
         obj.rotation_euler = (0, math.pi / 2, 0)
@@ -368,6 +459,12 @@ def _add_socket(context, root, kind, pos, size, mirror=True):
         obj["gla_blades"] = 3
     obj["gla_socket"] = kind
     obj["gla_mirror"] = mirror
+    if kind == 'TRACK':
+        obj["gla_length"] = size * 5
+    elif kind == 'BOGIE':
+        obj["gla_gauge"] = 1.435
+    for key, value in (extra or {}).items():
+        obj[key] = value
     context.scene.collection.objects.link(obj)
     obj.parent = root
     obj.location = pos
@@ -385,8 +482,8 @@ def new_skeleton(context, preset='SPORTS', location=(0, 0, 0), colour=(0.55, 0.0
     root.location = location
     for y, zc, hw, hh, n in stations:
         _add_station(context, root, y, 0.0, zc, hw, hh, n)
-    for kind, x, y, z, size in sockets:
-        _add_socket(context, root, kind, (x, y, z), size)
+    for kind, x, y, z, size, *extra in sockets:
+        _add_socket(context, root, kind, (x, y, z), size, extra=extra[0] if extra else None)
     context.view_layer.update()
     return root
 

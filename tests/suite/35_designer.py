@@ -21,7 +21,7 @@ for _preset, *_rest in addon.PRESET_ITEMS:
     _xs = _world_x(_body)
     check("Designer %s: the shell is symmetric left to right" % _preset.lower(), abs(max(_xs) + min(_xs)) < 1e-4, "%.4f %.4f" % (max(_xs), min(_xs)))
     _wheels = [o for o in bpy.data.objects if o.name.startswith("Wheel_")]
-    if _preset != 'AIRBOAT':
+    if _preset in ('SPORTS', 'SEDAN', 'BUS'):
         check("Designer %s: four wheels (mirrored) that stand on the ground" % _preset.lower(),
               len(_wheels) == 4 and all(abs(_world_low(w)) < 1e-3 for w in _wheels), "%d wheels, lows %s" % (len(_wheels), [round(_world_low(w), 3) for w in _wheels]))
     for _o in list(bpy.data.objects):
@@ -67,6 +67,38 @@ _m = addon.build_design(bpy.context, _sk)
 _prop = bpy.data.objects["Propeller_C1"]
 check("Designer: a propeller is a part of its own at its socket, blades included",
       abs(_prop.location.y - 2.75) < 1e-3 and len(_prop.data.polygons) > 20, "%d faces" % len(_prop.data.polygons))
+
+# running gear: tracks, skis, rail bogies, legs stand on the ground and have jointed child parts
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+_low = lambda name: _world_low(bpy.data.objects[name])
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'TRACKED'))
+check("Designer tracked: two tracks with two sprockets each, resting on the ground",
+      sorted(o.name for o in bpy.data.objects if o.name.startswith("Track_") and "Wheel" not in o.name) == ["Track_L1", "Track_R1"]
+      and bpy.data.objects["Track_L1_Wheel2"].parent.name == "Track_L1" and abs(_low("Track_L1")) < 1e-3 and abs(_low("Track_R1")) < 1e-3,
+      "%.3f" % _low("Track_L1"))
+_tl, _tr = bpy.data.objects["Track_L1"], bpy.data.objects["Track_R1"]
+check("Designer tracked: the track length comes from gla_length", max(v.co.y for v in _tl.data.vertices) - min(v.co.y for v in _tl.data.vertices) > 5.3)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'SNOW'))
+check("Designer snow sled: two skis (mirrored) on the ground and a track under the body",
+      abs(_low("Ski_L1")) < 1e-3 and abs(_low("Ski_R1")) < 1e-3 and "Track_C1" in bpy.data.objects, "%.3f" % _low("Ski_L1"))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'RAILCAR'))
+_rw = [o for o in bpy.data.objects if o.name.startswith("Bogie_") and "Wheel" in o.name]
+check("Designer rail car: two bogies with four wheels each on the rails (1.435 m apart), and two couplings",
+      len(_rw) == 8 and all(abs(_world_low(w)) < 1e-3 for w in _rw) and abs(abs(bpy.data.objects["Bogie_C1_Wheel1"].location.x) - 1.435 / 2) < 1e-3
+      and sum(o.name.startswith("Coupling_") for o in bpy.data.objects) == 2, "%d wheels" % len(_rw))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'WALKER'))
+_shins = [o for o in bpy.data.objects if o.name.endswith("_Shin")]
+check("Designer walker: four legs, each a thigh and a shin on its knee, with the foot on the ground",
+      len(_shins) == 4 and all(o.parent.name.startswith("Leg_") and abs(_world_low(o)) < 1e-3 for o in _shins), str([round(_world_low(o), 3) for o in _shins]))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
 
 # the operators
 for _o in list(bpy.data.objects):
