@@ -280,6 +280,40 @@ bpy.data.images.remove(_img2)
 _pic["gla_use_picture"] = False
 addon.build_design(bpy.context, _pic)
 check("Picture as the surface: switched off, the Body goes back to vertex colours", bpy.data.objects["Body"].data.materials[0].name.startswith("GLA_Design"))
+# openings: background showing through the vehicle is cut out of the shell, only when asked
+_px3 = _px.copy()
+_px3[(_xx > 200) & (_xx < 260) & (_yy > 68) & (_yy < 92), :3] = 1.0
+_i3 = bpy.data.images.new("car_open", _W, _H, alpha=True)
+_i3.pixels.foreach_set(_px3.reshape(-1))
+_i3.filepath_raw = os.path.join(tempfile.mkdtemp(), "open.png")
+_i3.file_format = 'PNG'
+_i3.save()
+_opath = _i3.filepath_raw
+bpy.data.images.remove(_i3)
+_op = addon.skeleton_from_image(bpy.context, _opath, length=4.0, width=1.8, count=24)
+_body_of = lambda sk: next(o for o in bpy.data.objects if o.parent is not None and o.parent.name == sk["gla_model"] and o.name.startswith("Body"))
+_op["gla_cut"] = False
+addon.build_design(bpy.context, _op)
+_whole = len(_body_of(_op).data.polygons)
+_op["gla_cut"] = True
+addon.build_design(bpy.context, _op)
+_cutbody = _body_of(_op)
+_cut = len(_cutbody.data.polygons)
+_uvl = _cutbody.data.uv_layers["UVMap"].data
+_inside = 0
+_hole_px = addon._openings(_opath)
+for _p in _cutbody.data.polygons:
+    if abs(_p.normal.x) > 0.5:
+        _u = sum(_uvl[_l].uv.x for _l in _p.loop_indices) / len(_p.loop_indices)
+        _v = sum(_uvl[_l].uv.y for _l in _p.loop_indices) / len(_p.loop_indices)
+        _c, _r = int(_u * _W), int((1 - _v) * _H)
+        if _hole_px[_r, _c]:
+            _inside += 1
+check("Cut openings: the gap in the picture is cut out of the shell (no face is left in it), and the shell is whole when it is not asked for",
+      _inside == 0 and _cut > _whole and _cut < _whole * 9, "%d faces whole, %d with the cut (finer), %d left in the gap" % (_whole, _cut, _inside))
+_holes = addon._openings(_opath)
+check("Cut openings: only the enclosed gap counts, not the background around the car", _holes.sum() > 300 and not _holes[:15].any() and not _holes[:, :10].any(), "%d px" % _holes.sum())
+
 # a front picture gives the real width and the look of the nose
 _f = _np.ones((200, 200, 4), dtype=_np.float32)
 _fy, _fx = _np.mgrid[0:200, 0:200]

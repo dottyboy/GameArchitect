@@ -710,6 +710,58 @@ def _picture_data(skel):
     return info if bpy.path.abspath(info.get("path", "")) and __import__("os").path.exists(bpy.path.abspath(info["path"])) else None
 
 
+def _openings(path):
+    """-> a (rows, columns) boolean array of the picture (row 0 at the top): True where the background shows through the vehicle
+    (a gap in a roll cage, an open side), not where the background lies around it. Only clear background counts."""
+    import numpy as np
+    img = bpy.data.images.load(path, check_existing=False)
+    try:
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+    finally:
+        bpy.data.images.remove(img)
+    px = px.reshape(h, w, 4)[::-1]
+    rgb, alpha = px[..., :3], px[..., 3]
+    if alpha.min() < 0.9:
+        bg = alpha <= 0.5
+    else:
+        strip = max(2, int(0.02 * w))
+        left = np.median(rgb[:, :strip], axis=1)
+        right = np.median(rgb[:, w - strip:], axis=1)
+        t = np.linspace(0.0, 1.0, w)[None, :, None]
+        bg = np.abs(rgb - (left[:, None, :] * (1 - t) + right[:, None, :] * t)).max(axis=2) < 0.07
+    outside = np.zeros_like(bg)
+    outside[0], outside[-1], outside[:, 0], outside[:, -1] = bg[0], bg[-1], bg[:, 0], bg[:, -1]
+    for _ in range(3000):                                          # the background connected to the edge of the picture
+        grown = outside.copy()
+        grown[1:] |= outside[:-1]
+        grown[:-1] |= outside[1:]
+        grown[:, 1:] |= outside[:, :-1]
+        grown[:, :-1] |= outside[:, 1:]
+        grown &= bg
+        if (grown == outside).all():
+            break
+        outside = grown
+    holes = bg & ~outside
+    for _ in range(2):                                             # specks are not openings
+        holes = holes.copy()
+        keep = holes.copy()
+        keep[1:] &= holes[:-1]
+        keep[:-1] &= holes[1:]
+        keep[:, 1:] &= holes[:, :-1]
+        keep[:, :-1] &= holes[:, 1:]
+        holes = keep
+    for _ in range(2):
+        grown = holes.copy()
+        grown[1:] |= holes[:-1]
+        grown[:-1] |= holes[1:]
+        grown[:, 1:] |= holes[:, :-1]
+        grown[:, :-1] |= holes[:, 1:]
+        holes = grown
+    return holes
+
+
 def _end_data(skel, which):
     raw = skel.get("gla_front" if which == 'FRONT' else "gla_back")
     if not raw:
@@ -765,6 +817,7 @@ def build_design(context, skel, colour=None, location=None):
             if mesh is not None and mesh.users == 0:
                 bpy.data.meshes.remove(mesh)
     picture = _picture_data(skel)
+    holes = _openings(bpy.path.abspath(picture["path"])) if picture is not None and skel.get("gla_cut") else None
     ends = {k: _end_data(skel, k) if picture is not None else None for k in ('FRONT', 'BACK')}
     parts = design_parts(stations, sockets, colour, glass_bands=picture is None and bool(skel.get("gla_glass", True)))
     root = bpy.data.objects.new(skel.name + " Model", None)
@@ -784,6 +837,8 @@ def build_design(context, skel, colour=None, location=None):
             for loop in f.loops:
                 loop[layer] = (*tint, 1.0)
         if textured:
+            if holes is not None and name.split(".")[0] == "Body":        # finer faces, so that the openings follow the picture
+                bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=2, use_grid_fill=True)
             bm.normal_update()
             for f in bm.faces:
                 end = None
@@ -796,6 +851,16 @@ def build_design(context, skel, colour=None, location=None):
                 for loop in f.loops:
                     p = pivot + loop.vert.co
                     loop[uvs].uv = picture_uv(picture, p) if end is None else picture_uv_end(ends[end], p, end == 'BACK')
+            if holes is not None and name.split(".")[0] == "Body":    # openings of the picture are openings of the shell
+                gone = []
+                for f in bm.faces:
+                    if abs(f.normal.x) > 0.5:
+                        u = sum(l[uvs].uv.x for l in f.loops) / len(f.loops)
+                        v = sum(l[uvs].uv.y for l in f.loops) / len(f.loops)
+                        col, row = int(u * picture['w']), int((1.0 - v) * picture['h'])
+                        if 0 <= row < holes.shape[0] and 0 <= col < holes.shape[1] and holes[row, col]:
+                            gone.append(f)
+                bmesh.ops.delete(bm, geom=gone, context='FACES')
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         bm.free()
@@ -1098,6 +1163,7 @@ class OBJECT_OT_GLASkeletonGenerate(bpy.types.Operator):
             self.report({'ERROR'}, "Select a skeleton first (or one of its boxes and points)")
             return {'CANCELLED'}
         root["gla_use_picture"] = bool(context.scene.gla_skel_texture)
+        root["gla_cut"] = bool(context.scene.gla_skel_cut)
         model = build_design(context, root, tuple(context.scene.gla_skel_colour))
         if model is None:
             self.report({'ERROR'}, "The skeleton needs at least two stations")
@@ -1518,6 +1584,7 @@ def _draw_designer(layout, scene):
     col.prop(scene, "gla_skel_count")
     col.prop(scene, "gla_skel_flip")
     col.prop(scene, "gla_skel_texture")
+    col.prop(scene, "gla_skel_cut")
     col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
     row = col.row(align=True)
     row.operator("object.gla_skel_view", text="Front Picture", icon='IMAGE_DATA').which = 'FRONT'
@@ -1556,6 +1623,7 @@ DESIGNER_PROPS = {
     "gla_skel_length": lambda: FloatProperty(name="Length (m)", default=4.5, min=0.5, max=60.0),
     "gla_skel_width": lambda: FloatProperty(name="Width (m)", default=1.8, min=0.2, max=8.0),
     "gla_skel_count": lambda: IntProperty(name="Stations", default=24, min=3, max=40),
+    "gla_skel_cut": lambda: BoolProperty(name="Cut openings", description="Cut the gaps where the picture shows the plain background through the vehicle (an open side, a roll cage). Needs a vehicle clearly different from the background", default=False),
     "gla_skel_texture": lambda: BoolProperty(name="Picture as the surface", description="Project the picture onto the model, so it looks like it", default=True),
     "gla_skel_flip": lambda: BoolProperty(name="Front on the right", default=False),
     "gla_chain_recipe": lambda: EnumProperty(name="Chain", items=CHAIN_ITEMS, default='TRAIN'),
