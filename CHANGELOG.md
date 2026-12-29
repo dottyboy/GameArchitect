@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.75.0 — shapes, rocks and ivy, more vehicles
 
 - **Models → Rock / Ivy**: five generated rocks (pebble, boulder, granite, slab, column) with moss on the upward faces, and ivy that grows up the selected walls, towers or trunks. Both are coloured with vertex colours, so they export to glTF as they are.
 - **Models → Vehicle**: six new vehicles (anti-aircraft, rocket launcher, car, van, bus, tractor); any chassis can take a body (cargo, flatbed, box, tank) and a weapon (cannon, machine gun, twin gun, rockets); a Random Vehicle button with Civil / Military / Any.
