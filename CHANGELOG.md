@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.77.0 — classic vehicles as skeletons, sliders, cut openings
 
 - **Skeleton from Picture**: **Cut openings** (off by default) cuts the gaps where the picture shows the background through the vehicle (a roll cage, an open side) out of the shell.
 - **Draw a Vehicle**: the classic vehicles of Models → Vehicle (tank, armoured carrier, jeep, truck, artillery, anti-aircraft, rocket launcher, van, tractor) are available as skeletons, with the same hull, wheels or tracks (with road wheels), cab, bed and turret, so they can be reshaped. New points: **Turret** and **Gun**; a track can have road wheels.
