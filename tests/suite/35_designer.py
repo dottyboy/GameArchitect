@@ -101,6 +101,47 @@ check("Designer walker: four legs, each a thigh and a shin on its knee, with the
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 
+# aircraft, submarine, underground vehicle
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'PLANE'))
+_wl, _wr = bpy.data.objects["Wing_L1"], bpy.data.objects["Wing_R1"]
+_span = max(abs((_wl.matrix_world @ v.co).x) for v in _wl.data.vertices)
+check("Designer airplane: two mirrored wings 6.1 m out with an aileron each, a tail plane, a fin with a rudder",
+      abs(_span - 6.1) < 0.05 and (_wl.matrix_world @ _wl.data.vertices[0].co).x > 0 > (_wr.matrix_world @ _wr.data.vertices[0].co).x
+      and bpy.data.objects["Wing_L1_Aileron"].parent.name == "Wing_L1" and "Wing_L2" in bpy.data.objects and "Vfin_C1_Rudder" in bpy.data.objects, "span %.2f" % _span)
+_wh = [o for o in bpy.data.objects if o.name.startswith("Wheel_")]
+check("Designer airplane: the landing wheels and the tail wheel stand on the ground", len(_wh) == 3 and all(abs(_world_low(o)) < 1e-2 for o in _wh))
+check("Designer airplane: the propeller sits at the nose, ahead of everything", bpy.data.objects["Propeller_C1"].location.y < min(v.co.y for v in bpy.data.objects["Body"].data.vertices))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'SEAPLANE'))
+_fl = [o for o in bpy.data.objects if o.name.startswith("Float_")]
+check("Designer seaplane: two floats beside the hull, resting on the water line (z = 0), under the body",
+      len(_fl) == 2 and all(-0.01 <= _world_low(o) < 0.5 for o in _fl), str([round(_world_low(o), 3) for o in _fl]))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'HELI'))
+_sk = [o for o in bpy.data.objects if o.name.startswith("Ski_")]
+_rot = bpy.data.objects["Rotor_C1"]
+check("Designer helicopter: skids on the ground, a four-bladed rotor above the cabin",
+      len(_sk) == 2 and all(abs(_world_low(o)) < 1e-2 for o in _sk) and _world_low(_rot) > 2.4 and max(abs(v.co.x) for v in _rot.data.vertices) > 4.0)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'XPLORER'))
+_dr = bpy.data.objects["Drill_C1"]
+_tip = min(v.co.y for v in _dr.data.vertices)
+_trk = [o for o in bpy.data.objects if o.name.startswith("Track_") and "Wheel" not in o.name]
+check("Designer drill-plane-sub: a drill 2.4 m long at the nose, tracks on the ground, a conning tower, a ship screw",
+      abs(_tip + 2.4) < 0.05 and len(_trk) == 2 and all(abs(_world_low(o)) < 1e-2 for o in _trk) and "Sail_C1" in bpy.data.objects and "Screw_C1" in bpy.data.objects, "tip %.2f" % _tip)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'SUB'))
+check("Designer submarine: the sail stands on top of the hull and the screw is at the stern",
+      bpy.data.objects["Sail_C1"].location.z > bpy.data.objects["Body"].location.z + 2.0 and bpy.data.objects["Screw_C1"].location.y > 5.5)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 # levitators, chimneys, thrusters, and random mixed-up vehicles
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)

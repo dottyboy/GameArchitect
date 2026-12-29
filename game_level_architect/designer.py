@@ -28,11 +28,21 @@ SOCKET_ITEMS = (('WHEEL', "Wheel", "A wheel; its size is the radius"), ('DOOR', 
                 ('LEG', "Leg", "A two-jointed leg; size is its length, the hip is the point"),
                 ('HOVER', "Levitator", "A hover pad on a strut; size is its radius, the point is the middle of the pad"),
                 ('CHIMNEY', "Chimney", "A smokestack; size is its radius, the point is its foot"),
-                ('THRUSTER', "Thruster", "A rocket nozzle pointing backwards; size is its radius"))
+                ('THRUSTER', "Thruster", "A rocket nozzle pointing backwards; size is its radius"),
+                ('DRILL', "Drill", "A spiral drill cone at the nose; size is its radius, gla_length its length"),
+                ('WING', "Wing", "A wing or tail plane; size is the half span, gla_chord, gla_sweep and gla_dihedral shape it; the outer part carries an aileron"),
+                ('VFIN', "Fin", "A vertical tail fin with a rudder; size is its height"),
+                ('ROTOR', "Rotor", "A helicopter rotor turning around Z; size is the blade length"),
+                ('SCREW', "Ship screw", "A propeller in a shroud, for ships and submarines; size is its radius"),
+                ('SAIL', "Conning tower", "A submarine's sail with a periscope; size is half its length"),
+                ('FLOAT', "Float", "A pontoon on struts beside the body; size is half its length"))
 PRESET_ITEMS = (('SPORTS', "Sports car", "Low fastback with wide rear wings"), ('SEDAN', "Sedan", "Four doors and a boot"),
                 ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"),
                 ('TRACKED', "Tracked", "A boxy hull on two caterpillar tracks"), ('SNOW', "Snow sled", "Skis in front, a track behind"),
                 ('RAILCAR', "Rail car", "A long car on two bogies with couplings"), ('WALKER', "Walker", "A body on four jointed legs"),
+                ('MOLE', "Mole", "An underground vehicle: a drill nose on tracks"), ('PLANE', "Airplane", "Fuselage, wings, tail and a propeller"),
+                ('SEAPLANE', "Seaplane", "An airplane on two floats"), ('SUB', "Submarine", "A round hull with a conning tower and a screw"),
+                ('HELI', "Helicopter", "A rotor, a tail rotor and skids"), ('XPLORER', "Drill-plane-sub", "A drill, wings, a conning tower, a screw and tracks on one hull"),
                 ('LOCO', "Locomotive", "A rail unit with a cab, two bogies and couplings at both ends"),
                 ('TRUCKCAB', "Truck cab", "A tractor unit with a hitch at the back"), ('TRAILER', "Trailer", "A long box on rear axles, hitch in front and behind"),
                 ('CARAVAN', "Caravan", "A small trailer on one axle"),
@@ -45,7 +55,7 @@ _STEEL = (0.18, 0.18, 0.2)
 _GLOW = (0.2, 0.9, 1.0)
 _BRASS = (0.45, 0.28, 0.09)
 _FIRE = (1.0, 0.45, 0.1)
-_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5, 'HOVER': 0.4, 'CHIMNEY': 0.25, 'THRUSTER': 0.25}
+_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5, 'HOVER': 0.4, 'CHIMNEY': 0.25, 'THRUSTER': 0.25, 'DRILL': 0.9, 'WING': 3.0, 'VFIN': 1.2, 'ROTOR': 3.0, 'SCREW': 0.5, 'SAIL': 1.2, 'FLOAT': 1.8}
 
 # (y, zc, half width, half height, roundness) per station; sockets (kind, x, y, z, size)
 _PRESETS = {
@@ -72,6 +82,25 @@ _PRESETS = {
                  (7.0, 2.3, 1.1, 1.1, 5.0)],
                 [('BOGIE', 0.0, -4.8, 0.45, 0.45), ('BOGIE', 0.0, 4.8, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2),
                  ('COUPLING', 0.0, 7.3, 1.0, 0.2), ('DOOR', 1.4, -5.0, 1.9, 1.1), ('LIGHT', 0.6, -6.95, 1.4, 0.15)]),
+    'MOLE': ([(-2.6, 1.2, 0.9, 0.8, 2.3), (-1.6, 1.2, 1.0, 0.85, 2.3), (1.5, 1.25, 1.0, 0.85, 2.4), (3.2, 1.2, 0.8, 0.7, 2.4), (3.8, 1.2, 0.4, 0.4, 2.4)],
+              [('DRILL', 0.0, -2.6, 1.2, 0.9, {'gla_length': 2.6}), ('TRACK', 1.6, 0.2, 0.5, 0.5, {'gla_length': 5.2}), ('LIGHT', 0.5, -2.0, 1.6, 0.1)]),
+    'PLANE': ([(-5.0, 1.0, 0.3, 0.3, 2.3), (-3.5, 1.0, 0.6, 0.65, 2.2), (-1.0, 1.0, 0.72, 0.7, 2.2), (3.0, 1.05, 0.55, 0.55, 2.3), (5.0, 1.2, 0.2, 0.25, 2.4)],
+              [('PROPELLER', 0.0, -5.2, 1.0, 1.3), ('WING', 0.6, -0.3, 0.9, 5.5, {'gla_chord': 2.4, 'gla_sweep': 1.0, 'gla_dihedral': 0.4}),
+               ('WING', 0.3, 4.4, 1.15, 2.0, {'gla_chord': 1.1, 'gla_sweep': 0.5, 'gla_dihedral': 0.1}), ('VFIN', 0.0, 4.2, 1.2, 1.6),
+               ('WHEEL', 1.0, -0.8, 0.45, 0.45), ('WHEEL', 0.0, 4.4, 0.3, 0.3), ('DOOR', 0.72, -0.3, 1.0, 0.8), ('LIGHT', 0.3, -4.6, 1.0, 0.07)]),
+    'SEAPLANE': ([(-5.0, 1.6, 0.3, 0.3, 2.3), (-3.5, 1.6, 0.6, 0.65, 2.2), (-1.0, 1.6, 0.72, 0.7, 2.2), (3.0, 1.65, 0.55, 0.55, 2.3), (5.0, 1.8, 0.2, 0.25, 2.4)],
+                 [('PROPELLER', 0.0, -5.2, 1.6, 1.3), ('WING', 0.6, -0.3, 1.5, 5.5, {'gla_chord': 2.4, 'gla_sweep': 1.0, 'gla_dihedral': 0.4}),
+                  ('WING', 0.3, 4.4, 1.75, 2.0, {'gla_chord': 1.1, 'gla_sweep': 0.5, 'gla_dihedral': 0.1}), ('VFIN', 0.0, 4.2, 1.8, 1.6),
+                  ('FLOAT', 1.9, 0.0, 0.5, 2.6), ('DOOR', 0.72, -0.3, 1.6, 0.8)]),
+    'SUB': ([(-6.0, 1.6, 0.25, 0.25, 2.0), (-4.5, 1.6, 0.85, 0.85, 2.0), (3.0, 1.6, 0.9, 0.9, 2.0), (5.2, 1.6, 0.5, 0.5, 2.0), (6.0, 1.6, 0.15, 0.15, 2.0)],
+            [('SAIL', 0.0, -0.5, 2.4, 1.5), ('SCREW', 0.0, 6.0, 1.6, 0.6), ('WING', 0.8, -3.0, 1.6, 1.2, {'gla_chord': 0.7, 'gla_sweep': 0.2, 'gla_dihedral': 0.0}),
+             ('WING', 0.4, 5.2, 1.6, 1.2, {'gla_chord': 0.8, 'gla_sweep': 0.3, 'gla_dihedral': 0.0}), ('VFIN', 0.0, 5.0, 2.0, 1.1), ('LIGHT', 0.3, -5.6, 1.6, 0.1)]),
+    'HELI': ([(-2.5, 1.5, 0.5, 0.5, 2.3), (-1.5, 1.6, 0.9, 0.9, 2.3), (1.0, 1.7, 0.8, 0.8, 2.3), (3.0, 1.9, 0.35, 0.35, 2.4), (5.5, 2.3, 0.12, 0.2, 2.4)],
+             [('ROTOR', 0.0, -0.3, 2.5, 4.5, {'gla_blades': 4}), ('PROPELLER', 0.25, 5.4, 2.4, 0.8), ('SKI', 0.8, 0.0, 0.0, 2.0), ('DOOR', 0.9, -0.2, 1.7, 0.9)]),
+    'XPLORER': ([(-3.0, 1.5, 0.7, 0.7, 2.2), (-2.0, 1.5, 1.0, 0.95, 2.2), (2.5, 1.55, 1.0, 0.95, 2.2), (4.0, 1.5, 0.6, 0.6, 2.3), (4.6, 1.5, 0.2, 0.25, 2.4)],
+                [('DRILL', 0.0, -3.0, 1.5, 0.8, {'gla_length': 2.4}), ('TRACK', 1.65, 0.3, 0.6, 0.6, {'gla_length': 4.4}),
+                 ('WING', 0.9, 0.5, 1.8, 3.8, {'gla_chord': 1.8, 'gla_sweep': 0.6, 'gla_dihedral': 0.3}), ('SAIL', 0.0, 0.0, 2.45, 1.0),
+                 ('SCREW', 0.0, 4.6, 1.5, 0.5), ('VFIN', 0.0, 4.0, 2.0, 1.0)]),
     'LOCO': ([(-7.0, 2.3, 1.1, 1.1, 5.0), (-6.4, 2.4, 1.35, 1.25, 5.0), (-4.5, 2.7, 1.45, 1.55, 6.0), (0.0, 2.45, 1.45, 1.35, 6.0),
               (6.4, 2.4, 1.35, 1.25, 5.0), (7.0, 2.3, 1.1, 1.1, 5.0)],
              [('BOGIE', 0.0, -4.5, 0.45, 0.45), ('BOGIE', 0.0, 4.5, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2), ('COUPLING', 0.0, 7.3, 1.0, 0.2),
@@ -119,7 +148,9 @@ def read_skeleton(root):
         elif obj.get("gla_socket"):
             sockets.append({'kind': obj["gla_socket"], 'pos': Vector(obj.location), 'size': obj.empty_display_size,
                             'mirror': bool(obj.get("gla_mirror", True)), 'blades': int(obj.get("gla_blades", 3)),
-                            'length': float(obj.get("gla_length", 0.0)), 'gauge': float(obj.get("gla_gauge", 1.435))})
+                            'length': float(obj.get("gla_length", 0.0)), 'gauge': float(obj.get("gla_gauge", 1.435)),
+                            'chord': float(obj.get("gla_chord", 0.0)), 'sweep': float(obj.get("gla_sweep", 0.0)),
+                            'dihedral': float(obj.get("gla_dihedral", 0.0)), 'height': float(obj.get("gla_height", 0.0))})
     return stations, sockets
 
 
@@ -224,6 +255,84 @@ def _coloured(*pairs):
         colours += [colour] * len(f)
         verts += v
     return verts, faces, colours
+
+
+
+def _loft(sections, close_ends=True):
+    """Sections (lists of equally many points) joined into a closed solid."""
+    n = len(sections[0])
+    verts = [p for sec in sections for p in sec]
+    faces = []
+    for i in range(len(sections) - 1):
+        for k in range(n):
+            faces.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
+    if close_ends:
+        faces.append(tuple(range(n)))
+        faces.append(tuple(range((len(sections) - 1) * n + n - 1, (len(sections) - 1) * n - 1, -1)))
+    return verts, _orient(verts, faces)
+
+
+def _drill(radius, length, flutes):
+    """A cone with helical flutes, tip towards -Y."""
+    rings, steps = 26, max(24, flutes * 12)
+    sections = []
+    for i in range(rings + 1):
+        t = i / rings
+        r = radius * (1.0 - t * 0.97)
+        sections.append([Vector((r * (1 + 0.16 * math.cos(flutes * (2 * math.pi * k / steps) - 6.0 * t)) * math.cos(2 * math.pi * k / steps),
+                                 -t * length,
+                                 r * (1 + 0.16 * math.cos(flutes * (2 * math.pi * k / steps) - 6.0 * t)) * math.sin(2 * math.pi * k / steps)))
+                         for k in range(steps)])
+    return _loft(sections)
+
+
+def _wing(span, chord, sweep, dihedral, sd, thick=None):
+    """-> (wing mesh, aileron (pivot, mesh)); the root is at x = 0, the leading edge ahead (-Y)."""
+    thick = thick or 0.12 * chord
+    sections, count = [], 7
+
+    def at(u):
+        c = chord * (1.0 - 0.5 * u)
+        le = -0.35 * chord + sweep * u
+        return c, le, dihedral * u, thick * (1.0 - 0.55 * u)
+
+    for i in range(count):
+        u = i / (count - 1)
+        c, le, zc, t = at(u)
+        x = sd * span * u
+        sections.append([Vector((x, le, zc)), Vector((x, le + 0.3 * c, zc + t / 2)), Vector((x, le + c, zc)), Vector((x, le + 0.3 * c, zc - t / 2))])
+    wing = _loft(sections)
+    u = 0.735
+    c, le, zc, t = at(u)
+    depth = 0.22 * c
+    hinge = Vector((sd * span * u, le + c - depth, zc))
+    x0, x1 = sorted((sd * span * 0.55 - hinge.x, sd * span * 0.92 - hinge.x))
+    return wing, (hinge, _box(x0, x1, 0.0, depth, -t * 0.2, t * 0.2))
+
+
+def _fin(height, chord, sweep):
+    sections = []
+    for i in range(5):
+        u = i / 4
+        c = chord * (1.0 - 0.4 * u)
+        le = -0.4 * chord + sweep * u
+        w = 0.07 * chord * (1.0 - 0.4 * u)
+        z = height * u
+        sections.append([Vector((0, le, z)), Vector((w / 2, le + 0.3 * c, z)), Vector((0, le + c, z)), Vector((-w / 2, le + 0.3 * c, z))])
+    mid = 0.5
+    c = chord * (1.0 - 0.4 * mid)
+    hinge = Vector((0, -0.4 * chord + sweep * mid + c - 0.25 * c, height * 0.1))
+    return _loft(sections), (hinge, _box(-0.03 * chord, 0.03 * chord, 0.0, 0.25 * c, 0.0, height * 0.85))
+
+
+def _tube_y(r_out, r_in, y0, y1, sides=18):
+    ring = lambda r, y: [Vector((r * math.cos(2 * math.pi * k / sides), y, r * math.sin(2 * math.pi * k / sides))) for k in range(sides)]
+    verts = ring(r_out, y0) + ring(r_out, y1) + ring(r_in, y1) + ring(r_in, y0)
+    faces = []
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        for k in range(sides):
+            faces.append((a * sides + k, a * sides + (k + 1) % sides, b * sides + (k + 1) % sides, b * sides + k))
+    return verts, _orient(verts, faces)
 
 
 def _limb(p0, p1, w0, w1):
@@ -446,6 +555,50 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
             glow = _cyl_z(size * 0.8, size * 0.8, size * 2.2, size * 2.25, 14)
             v, f, c = _coloured((nozzle, _STEEL), (glow, _FIRE))
             parts[name] = ("Body", Vector(pos), [Vector((p.x, p.z, -p.y)) for p in v], f, c, False)
+        elif kind == 'DRILL':
+            length = s['length'] or size * 2.5
+            v, f = _drill(size, length, max(2, s['blades']))
+            add(name, pos, (v, f), _STEEL)
+        elif kind == 'WING':
+            for sd in ((side,) if side else (1, -1)):
+                nm = name if side else name + ("L" if sd > 0 else "R")
+                chord = s['chord'] or size * 0.4
+                (wv, wf), (hinge, (av, af)) = _wing(size, chord, s['sweep'] or size * 0.2, s['dihedral'] or size * 0.05, sd)
+                add(nm, pos, (wv, wf), colour)
+                parts[nm + "_Aileron"] = (nm, pos + hinge, av, af, [_STEEL] * len(af), False)
+        elif kind == 'VFIN':
+            (fv, ff), (hinge, (rv, rf)) = _fin(size, size * 0.8, size * 0.5)
+            add(name, pos, (fv, ff), colour)
+            parts[name + "_Rudder"] = (name, pos + hinge, rv, rf, [_STEEL] * len(rf), False)
+        elif kind == 'ROTOR':
+            pv, pf = _propeller(size, max(2, s['blades'] if s['blades'] != 3 else 4))
+            blades = [Vector((p.x, -p.z, p.y + size * 0.3)) for p in pv]
+            mast = _cyl_z(size * 0.04, size * 0.04, 0, size * 0.3, 8)
+            v, f, c = _coloured(((blades, pf), _STEEL), (mast, _STEEL))
+            parts[name] = ("Body", Vector(pos), v, f, c, False)
+        elif kind == 'SCREW':
+            pv, pf = _propeller(size, max(3, s['blades'] if s['blades'] != 3 else 4))
+            ring = _tube_y(size * 1.12, size * 1.0, -size * 0.18, size * 0.18)
+            v, f, c = _coloured(((pv, pf), _BRASS), (ring, _STEEL))
+            parts[name] = ("Body", Vector(pos), v, f, c, False)
+        elif kind == 'SAIL':
+            height = s['height'] or size * 0.8
+            tower = _ellipsoid(size * 0.16, size, height * 0.5, 10, 6)
+            tower = ([Vector((p.x, p.y, p.z + height * 0.35)) for p in tower[0]], tower[1])
+            mast = _cyl_z(0.04, 0.04, height * 0.5, height * 1.3, 8)
+            mast = ([Vector((p.x, p.y - size * 0.3, p.z)) for p in mast[0]], mast[1])
+            v, f, c = _coloured((tower, colour), (mast, _STEEL))
+            parts[name] = ("Body", Vector(pos), v, f, c, False)
+        elif kind == 'FLOAT':
+            sd = side or 1
+            sec = section(st, pos.y)
+            zt = sec['zc'] - sec['hh'] * 0.4
+            tx = surface_x(st, pos.y, zt, sd) - pos.x
+            body = _ellipsoid(size * 0.14, size, size * 0.12, 12, 6)
+            strut = _limb((0, -size * 0.3, size * 0.05), (tx, -size * 0.3, zt - pos.z), 0.07, 0.07)
+            strut2 = _limb((0, size * 0.3, size * 0.05), (tx, size * 0.3, zt - pos.z), 0.07, 0.07)
+            v, f, c = _coloured((body, colour), (strut, _STEEL), (strut2, _STEEL))
+            parts[name] = ("Body", Vector(pos), v, f, c, False)
         elif kind == 'COUPLING':
             add(name, pos, _box(-size * 0.3, size * 0.3, -size, size, -size * 0.3, size * 0.3), _STEEL)
     return parts
@@ -528,12 +681,17 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
     obj = bpy.data.objects.new(kind.title(), None)
     obj.empty_display_type = {'WHEEL': 'CIRCLE', 'DOOR': 'ARROWS', 'LIGHT': 'SPHERE', 'PROPELLER': 'CIRCLE', 'COUPLING': 'PLAIN_AXES',
                                 'TRACK': 'CUBE', 'SKI': 'SINGLE_ARROW', 'BOGIE': 'CUBE', 'LEG': 'CONE', 'HOVER': 'CIRCLE',
-                                'CHIMNEY': 'SINGLE_ARROW', 'THRUSTER': 'CONE'}[kind]
+                                'CHIMNEY': 'SINGLE_ARROW', 'THRUSTER': 'CONE', 'DRILL': 'CONE', 'WING': 'ARROWS', 'VFIN': 'SINGLE_ARROW',
+                                'ROTOR': 'CIRCLE', 'SCREW': 'CIRCLE', 'SAIL': 'CUBE', 'FLOAT': 'CUBE'}[kind]
     obj.empty_display_size = size
     if kind == 'WHEEL':
         obj.rotation_euler = (0, math.pi / 2, 0)
     elif kind == 'THRUSTER':
         obj.rotation_euler = (-math.pi / 2, 0, 0)
+    elif kind in ('DRILL',):
+        obj.rotation_euler = (math.pi / 2, 0, 0)
+    elif kind == 'SCREW':
+        obj.rotation_euler = (math.pi / 2, 0, 0)
     elif kind == 'PROPELLER':
         obj.rotation_euler = (math.pi / 2, 0, 0)
         obj["gla_blades"] = 3
@@ -543,6 +701,15 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
         obj["gla_length"] = size * 5
     elif kind == 'BOGIE':
         obj["gla_gauge"] = 1.435
+    elif kind == 'DRILL':
+        obj["gla_length"] = size * 2.5
+        obj["gla_blades"] = 3
+    elif kind == 'WING':
+        obj["gla_chord"], obj["gla_sweep"], obj["gla_dihedral"] = size * 0.4, size * 0.2, size * 0.05
+    elif kind == 'ROTOR':
+        obj["gla_blades"] = 4
+    elif kind == 'SCREW':
+        obj["gla_blades"] = 4
     for key, value in (extra or {}).items():
         obj[key] = value
     context.scene.collection.objects.link(obj)
@@ -759,7 +926,7 @@ def skeleton_to_dict(root):
         elif obj.get("gla_socket"):
             sockets.append({'kind': obj["gla_socket"], 'location': list(obj.location), 'size': obj.empty_display_size,
                             'mirror': bool(obj.get("gla_mirror", True)),
-                            'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge") if k in obj}})
+                            'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge", "gla_chord", "gla_sweep", "gla_dihedral", "gla_height") if k in obj}})
     return {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(root.get("gla_colour", (0.55, 0.05, 0.04))),
             'stations': stations, 'sockets': sockets}
 
