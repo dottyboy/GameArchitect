@@ -19,7 +19,7 @@ class _FakeLayout:
 
     def prop(self, data, name, **kw):
         self.log["props"].append(name)
-        check("Panel: property exists: " + name, hasattr(data, name) or name in data.bl_rna.properties)
+        check("Panel: property exists: " + name, hasattr(data, name) or name in data.bl_rna.properties or (name.startswith('["') and name[2:-2] in data))
 
     def operator(self, idname, **kw):
         self.log["ops"].append(idname)

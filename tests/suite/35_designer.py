@@ -400,6 +400,25 @@ check("Designer operators: new skeleton, add station, add coupling, generate",
 _glb = os.path.join(tempfile.mkdtemp(), "design.glb")
 bpy.ops.object.gla_export_game_ready(filepath=_glb)
 check("A drawn vehicle exports Game-Ready", os.path.exists(_glb) and os.path.getsize(_glb) > 5000)
+# the settings of the selected box or point are in the panel
+_sk = addon.new_skeleton(bpy.context, 'PLANE')
+_st = next(c for c in _sk.children if c.get("gla_station") is not None)
+bpy.context.view_layer.objects.active = _st
+_sl = {"props": [], "ops": [], "sections": []}
+scene.gla_mode, scene.gla_model_kind = 'MODELS', 'DESIGN'
+addon._draw_models(_FakeLayout(_sl, False), scene, bpy.context)
+_wing = next(c for c in _sk.children if c.get("gla_socket") == 'WING')
+bpy.context.view_layer.objects.active = _wing
+_wl = {"props": [], "ops": [], "sections": []}
+addon._draw_models(_FakeLayout(_wl, False), scene, bpy.context)
+check("Designer panel: a selected box shows its roundness, a selected wing its size, chord, sweep, dihedral and mirror",
+      '["gla_round"]' in _sl["props"] and all(k in _wl["props"] for k in ('empty_display_size', '["gla_chord"]', '["gla_sweep"]', '["gla_dihedral"]', '["gla_mirror"]')), str(_wl["props"])[-200:])
+_info = _st.id_properties_ui("gla_round").as_dict()
+check("Designer panel: the roundness slider is limited to 2..8", _info.get("min") == 2.0 and _info.get("max") == 8.0, str(_info))
+scene.gla_mode, scene.gla_model_kind = 'LEVEL', 'HUMANOID'
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 _log = {"props": [], "ops": [], "sections": []}
 scene.gla_mode, scene.gla_model_kind = 'MODELS', 'DESIGN'
 try:

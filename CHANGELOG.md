@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Draw a Vehicle**: the settings of the selected box (roundness) or point (size, track length, rail gauge, drill flutes, blades, wing chord / sweep / dihedral, mirror) are sliders in the panel, with sensible limits, instead of hidden custom properties.
+
 ## 0.76.0 — draw a vehicle: skeleton, picture, trains, aircraft, submarines
 
 - **Models → Draw a Vehicle**: draw the vehicle instead of choosing a kind. A skeleton of boxes (cross-sections you stretch and move) and typed points becomes a smooth shell with window bands and wheel arches, doors that follow the curve and hang on their front edge, and a part with its own pivot for every point. Starts from fifteen skeletons: sports car, sedan, bus, airboat, tracked, snow sled, rail car, walker, hover wedge, steam wagon, franken, mole, airplane, seaplane, submarine, helicopter and a drill-plane-submarine.

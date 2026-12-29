@@ -733,6 +733,20 @@ def build_design(context, skel, colour=None, location=None):
 
 # ------------------------------------------------------------------------------------------------- the skeleton
 
+_RANGES = {"gla_round": (2.0, 8.0), "gla_blades": (2, 8), "gla_length": (0.2, 100.0), "gla_gauge": (0.5, 3.0), "gla_chord": (0.1, 30.0),
+           "gla_sweep": (-10.0, 20.0), "gla_dihedral": (-5.0, 10.0), "gla_height": (0.1, 10.0)}
+
+
+def _ranges(obj):
+    """Sliders with sensible limits for the custom properties of a station or a socket."""
+    for key, (lo, hi) in _RANGES.items():
+        if key in obj:
+            try:
+                obj.id_properties_ui(key).update(min=lo, max=hi, soft_min=lo, soft_max=hi)
+            except (TypeError, ValueError):
+                pass
+
+
 def _add_station(context, root, y, x, zc, hw, hh, n):
     obj = bpy.data.objects.new("Station", None)
     obj.empty_display_type = 'CUBE'
@@ -743,6 +757,7 @@ def _add_station(context, root, y, x, zc, hw, hh, n):
     obj.parent = root
     obj.location = (x, y, zc)
     obj.scale = (hw, 0.03, hh)
+    _ranges(obj)
     return obj
 
 
@@ -779,8 +794,11 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
         obj["gla_blades"] = 4
     elif kind == 'SCREW':
         obj["gla_blades"] = 4
+    if kind == 'SAIL':
+        obj["gla_height"] = size * 0.8
     for key, value in (extra or {}).items():
         obj[key] = value
+    _ranges(obj)
     context.scene.collection.objects.link(obj)
     obj.parent = root
     obj.location = pos
@@ -1355,6 +1373,32 @@ class OBJECT_OT_GLASkeletonPicture(bpy.types.Operator):
         return {'FINISHED'}
 
 
+_SOCKET_PROPS = {'TRACK': (("gla_length", "Length"),), 'BOGIE': (("gla_gauge", "Gauge"),), 'DRILL': (("gla_length", "Length"), ("gla_blades", "Flutes")),
+                 'WING': (("gla_chord", "Chord"), ("gla_sweep", "Sweep"), ("gla_dihedral", "Dihedral")), 'PROPELLER': (("gla_blades", "Blades"),),
+                 'ROTOR': (("gla_blades", "Blades"),), 'SCREW': (("gla_blades", "Blades"),), 'SAIL': (("gla_height", "Height"),)}
+
+
+def _draw_selected(layout):
+    """The settings of the selected box or point, as sliders (they are custom properties of the object)."""
+    obj = bpy.context.view_layer.objects.active
+    if obj is None:
+        return
+    if obj.get("gla_station") is not None:
+        box = layout.box()
+        box.label(text="Selected cross-section")
+        box.prop(obj, '["gla_round"]', text="Roundness (2 = oval, 8 = box)", slider=True)
+    elif obj.get("gla_socket"):
+        kind = obj["gla_socket"]
+        box = layout.box()
+        box.label(text="Selected point: " + kind.title())
+        box.prop(obj, "empty_display_size", text="Size")
+        for key, label in _SOCKET_PROPS.get(kind, ()):
+            if key in obj:
+                box.prop(obj, '["%s"]' % key, text=label)
+        if "gla_mirror" in obj:
+            box.prop(obj, '["gla_mirror"]', text="Also on the other side")
+
+
 def _draw_designer(layout, scene):
     col = layout.column(align=True)
     col.label(text="1. A skeleton to start from")
@@ -1391,6 +1435,7 @@ def _draw_designer(layout, scene):
     row = col.row(align=True)
     row.prop(scene, "gla_skel_socket", text="")
     row.operator("object.gla_skel_socket", icon='EMPTY_ARROWS')
+    _draw_selected(layout)
     col = layout.column(align=True)
     col.label(text="3. Paint and build")
     col.prop(scene, "gla_skel_colour", text="Paint")
