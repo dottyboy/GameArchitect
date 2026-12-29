@@ -1066,6 +1066,8 @@ def _draw_designer(layout, scene):
     big = layout.row()
     big.scale_y = 1.4
     big.operator("object.gla_skel_generate", icon='AUTO')
+    from .rails import _draw_rails
+    _draw_rails(layout.box(), scene)
 
 
 DESIGNER_CLASSES = (OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)

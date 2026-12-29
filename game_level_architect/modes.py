@@ -17,6 +17,7 @@ from .vehicles import VEHICLE_CLASSES, VEHICLE_PROPS, _draw_vehicles
 from .items import ITEM_CLASSES, ITEM_PROPS, _draw_items
 from .nature import NATURE_CLASSES, NATURE_PROPS, _draw_nature
 from .designer import DESIGNER_CLASSES, DESIGNER_PROPS, _draw_designer
+from .rails import RAIL_CLASSES, RAIL_PROPS, _draw_rails
 from .shapes import SHAPE_CLASSES, SHAPE_PROPS, _draw_shapes, register_shapes, unregister_shapes
 from .buildings import BUILDING_CLASSES, BUILDING_PROPS, _draw_buildings
 from .craft import CRAFT_CLASSES, CRAFT_PROPS, _draw_craft
@@ -365,7 +366,7 @@ def _draw_header(self, context):
 
 
 _CLASSES = (OBJECT_OT_GLAGameReadyExport, OBJECT_OT_GLAWorkspace, OBJECT_OT_GLAWorldGenerate, OBJECT_OT_GLAWorldExport,
-            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES + PAINT_CLASSES + SHAPE_CLASSES + NATURE_CLASSES + DESIGNER_CLASSES
+            VIEW3D_PT_GLAWorkflow, VIEW3D_PT_GLAWorld, VIEW3D_PT_GLAAnimations, VIEW3D_PT_GLACharacters) + ANIMATION_CLASSES + HUMANOID_CLASSES + VEHICLE_CLASSES + ITEM_CLASSES + COURSE_CLASSES + CAVE_CLASSES + BUILDING_CLASSES + CRAFT_CLASSES + PAINT_CLASSES + SHAPE_CLASSES + NATURE_CLASSES + DESIGNER_CLASSES + RAIL_CLASSES
 _SCENE_PROPS = {
     "gla_mode": lambda: EnumProperty(name="Mode", items=[item for item, _tab in MODES], default='LEVEL', update=_update_mode,
                                      description="What you are working on: the panels show that mode's tools"),
@@ -398,6 +399,7 @@ def register_modes():
     _SCENE_PROPS.update(SHAPE_PROPS)
     _SCENE_PROPS.update(NATURE_PROPS)
     _SCENE_PROPS.update(DESIGNER_PROPS)
+    _SCENE_PROPS.update(RAIL_PROPS)
     register_shapes()
     for name, make in _SCENE_PROPS.items():
         setattr(bpy.types.Scene, name, make())

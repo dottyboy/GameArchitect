@@ -265,6 +265,30 @@ for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 scene.gla_skel_preset = 'SPORTS'
 
+# railway track
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+_pts, _closed = addon.rails.centre_line('OVAL', 40.0, 30.0, 90.0)
+_ends = (_pts[0][0] - _pts[-1][0]).length
+check("Rails: the oval loop closes (the last point is one step from the first)", _closed and _ends < 1.0, "%.2f" % _ends)
+_oval = addon.rails.build_track(bpy.context, 'OVAL', 40.0, 30.0)
+_bm = _bm_mod.new()
+_bm.from_mesh(_oval.data)
+_zs = [v.co.z for v in _oval.data.vertices]
+_vol = _bm.calc_volume(signed=True)
+_open = sum(1 for e in _bm.edges if len(e.link_faces) != 2)
+_bm.free()
+_perim = 2 * 40.0 + 2 * math.pi * 30.0
+check("Rails: a closed solid track facing out, the rail tops at z = 0, as long as the loop", _open == 0 and _vol > 0 and abs(max(_zs)) < 1e-6 and len(_oval.data.vertices) > _perim, "open %d vol %.1f max %.3f" % (_open, _vol, max(_zs)))
+_str = addon.rails.build_track(bpy.context, 'STRAIGHT', 20.0)
+_x = sorted(set(round(v.co.x, 3) for v in _str.data.vertices if abs(v.co.z) < 1e-6 and abs(v.co.x) < 1.0))
+check("Rails: the two rails are 1.435 m apart", abs((_x[-1] + _x[0]) / 2) < 1e-6 and abs((_x[-1] - 0.035) - (_x[0] + 0.035) - 1.435) < 0.01, str(_x))
+scene.gla_rail_kind = 'CURVE'
+bpy.ops.object.gla_rail()
+check("Rails: the Lay Track operator makes a track", bpy.context.view_layer.objects.active.get("gla_rail") == 'CURVE')
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 # the operators
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)

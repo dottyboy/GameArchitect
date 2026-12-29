@@ -83,6 +83,7 @@ _MODULES = (
     "shapes",
     "nature",
     "designer",
+    "rails",
     "buildings",
     "craft",
     "proving",
