@@ -142,6 +142,28 @@ check("Designer submarine: the sail stands on top of the hull and the screw is a
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 
+# the classic vehicles as skeletons
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'V_TANK'))
+check("Classic tank as a skeleton: two tracks with five wheels each on the ground, a turret that carries the gun",
+      "Track_L1_Wheel5" in bpy.data.objects and "Track_L1_Wheel6" not in bpy.data.objects and abs(_world_low(bpy.data.objects["Track_L1"])) < 1e-2
+      and bpy.data.objects["Gun_C1"].parent.name == "Turret_C1" and bpy.data.objects["Turret_C1"].location.z > 0.9)
+_g = bpy.data.objects["Gun_C1"]
+check("Classic tank: the barrel points forward (-Y), about 3.2 m long", min(v.co.y for v in _g.data.vertices) < -3.1 and max(v.co.y for v in _g.data.vertices) < 0.01)
+check("Classic vehicles have no window bands (they are military)", not any(abs(c[0] - 0.04) < 0.01 and abs(c[2] - 0.12) < 0.01 for c in [tuple(l.color) for l in bpy.data.objects["Body"].data.color_attributes["Col"].data]))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'V_AA'))
+check("Classic anti-aircraft: a turret with a twin gun (two barrels, mirrored)", "Gun_L1" in bpy.data.objects and "Gun_R1" in bpy.data.objects and bpy.data.objects["Gun_L1"].parent.name == "Turret_C1")
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'V_JEEP'))
+_wh = [o for o in bpy.data.objects if o.name.startswith("Wheel_")]
+check("Classic jeep: four wheels on the ground, a machine gun on a raised turret", len(_wh) == 4 and all(abs(_world_low(o)) < 1e-2 for o in _wh) and bpy.data.objects["Turret_C1"].location.z > 0.8)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 # levitators, chimneys, thrusters, and random mixed-up vehicles
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)

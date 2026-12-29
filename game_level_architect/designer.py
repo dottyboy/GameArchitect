@@ -17,7 +17,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from mathutils import Matrix, Vector
 
 from .nature import _select, _set_active_colour, _vertex_colour_material
-from .vehicles import _prism, _wheel
+from .vehicles import _CABS, _DEFAULTS, _OUTER, _SPECS, _WEAPONS, _prism, _slab, _wheel
 
 SOCKET_ITEMS = (('WHEEL', "Wheel", "A wheel; its size is the radius"), ('DOOR', "Door", "A door that opens around its front edge"),
                 ('LIGHT', "Light", "A head or tail light"), ('PROPELLER', "Propeller", "A propeller or fan that spins around Y"),
@@ -35,7 +35,9 @@ SOCKET_ITEMS = (('WHEEL', "Wheel", "A wheel; its size is the radius"), ('DOOR', 
                 ('ROTOR', "Rotor", "A helicopter rotor turning around Z; size is the blade length"),
                 ('SCREW', "Ship screw", "A propeller in a shroud, for ships and submarines; size is its radius"),
                 ('SAIL', "Conning tower", "A submarine's sail with a periscope; size is half its length"),
-                ('FLOAT', "Float", "A pontoon on struts beside the body; size is half its length"))
+                ('FLOAT', "Float", "A pontoon on struts beside the body; size is half its length"),
+                ('TURRET', "Turret", "A turret that turns around Z; size is its length, gla_width and gla_height its other sizes"),
+                ('GUN', "Gun", "A barrel that raises around X, on the turret it stands in; size is its radius, gla_length and gla_pitch shape it"))
 PRESET_ITEMS = (('SPORTS', "Sports car", "Low fastback with wide rear wings"), ('SEDAN', "Sedan", "Four doors and a boot"),
                 ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"),
                 ('TRACKED', "Tracked", "A boxy hull on two caterpillar tracks"), ('SNOW', "Snow sled", "Skis in front, a track behind"),
@@ -55,7 +57,7 @@ _STEEL = (0.18, 0.18, 0.2)
 _GLOW = (0.2, 0.9, 1.0)
 _BRASS = (0.45, 0.28, 0.09)
 _FIRE = (1.0, 0.45, 0.1)
-_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5, 'HOVER': 0.4, 'CHIMNEY': 0.25, 'THRUSTER': 0.25, 'DRILL': 0.9, 'WING': 3.0, 'VFIN': 1.2, 'ROTOR': 3.0, 'SCREW': 0.5, 'SAIL': 1.2, 'FLOAT': 1.8}
+_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5, 'HOVER': 0.4, 'CHIMNEY': 0.25, 'THRUSTER': 0.25, 'DRILL': 0.9, 'WING': 3.0, 'VFIN': 1.2, 'ROTOR': 3.0, 'SCREW': 0.5, 'SAIL': 1.2, 'FLOAT': 1.8, 'TURRET': 2.0, 'GUN': 0.1}
 
 # (y, zc, half width, half height, roundness) per station; sockets (kind, x, y, z, size)
 _PRESETS = {
@@ -126,6 +128,78 @@ _PRESETS = {
 }
 
 
+
+def _interp(points, y):
+    for (y0, z0), (y1, z1) in zip(points, points[1:]):
+        if y0 <= y <= y1:
+            return z0 if y1 <= y0 else z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+    return None
+
+
+def _classic(kind):
+    """The skeleton of one of the classic vehicles of Models -> Vehicle: the same hull, wheels or tracks, cab, bed and turret."""
+    L, W, H, R, wheels, tracks, tur, gun = _SPECS[kind]
+    body, weapon = _DEFAULTS[kind]
+    track_w = 0.18 * W
+    wheel_w = track_w * (0.8 if tracks else 1.0)
+    hull_w = W - 2 * track_w * 1.02 if tracks or kind in _OUTER else W - 2 * wheel_w * 1.05
+    floor = R * (1.0 if tracks else 0.9)
+    top = floor + H
+    plain = kind not in ('TRUCK', 'BUS', 'LAUNCHER')
+    hull = [(-L / 2, floor + 0.12 * H), (-L / 2 + 0.9 * H, top), (L / 2 - 0.25 * H, top), (L / 2, floor + 0.75 * H)] if plain else \
+        [(-L / 2, top), (L / 2, top)]
+    shapes = [hull]
+    cab_rear, cab_h = -L / 2, 0.0
+    if kind in _CABS:
+        share, height, front, back, shift = _CABS[kind]
+        start = -L / 2 + L * shift
+        end = start + L * share
+        cab_h, cab_rear = height, end
+        shapes.append([(start, top), (start + max(0.02, height * front), top + height), (end - max(0.02, height * back), top + height), (end, top)])
+    body_top, bed_y = 0.0, 0.0
+    if body != 'NONE':
+        bed_l = min(L * 0.64, L / 2 - cab_rear - 0.02 * L) if kind in _CABS else L * 0.94
+        bed_y = L / 2 - bed_l / 2 - (0.0 if kind in _CABS else 0.03 * L)
+        body_top = 2 * min(W * 0.4, 1.0) if body == 'TANK' else {'CARGO': 1.2, 'FLAT': 0.25, 'BOX': 1.5 if kind in _CABS else 1.8}[body]
+        shapes.append([(bed_y - bed_l / 2, top), (bed_y - bed_l / 2 + 0.03, top + body_top), (bed_y + bed_l / 2 - 0.03, top + body_top), (bed_y + bed_l / 2, top)])
+    ys = sorted(set(round(y, 4) for shape in shapes for y, _z in shape))
+    stations = []
+    for y in ys:
+        t = max(v for v in (_interp(shape, y) for shape in shapes) if v is not None)
+        stations.append((y, (floor + t) / 2, hull_w / 2 * (0.9 if y in (ys[0], ys[-1]) else 1.0), max(0.03, (t - floor) / 2), 5.0))
+    sockets = []
+    if tracks:
+        for _ in (0,):
+            sockets.append(('TRACK', W / 2 - R * 0.45, 0.0, R, R, {'gla_length': L * 0.96, 'gla_wheels': wheels}))
+    else:
+        span = L - 2 * R * 1.25
+        for i in range(wheels):
+            sockets.append(('WHEEL', W / 2 - wheel_w / 2, -span / 2 + span * i / max(1, wheels - 1), R, R))
+    if tur:
+        t_l, t_w, t_h, t_y = tur
+        lift = 0.55 if kind == 'JEEP' else 0.0
+        base = top + lift
+        sockets.append(('TURRET', 0.0, t_y, base, t_l, {'gla_width': t_w, 'gla_height': t_h}))
+        sockets.append(('GUN', 0.0, t_y - t_l / 2 + t_h * 0.3, base + t_h * 0.5, 0.05 if kind == 'JEEP' else 0.11, {'gla_length': gun, 'gla_pitch': 0.0}))
+    elif weapon != 'NONE':
+        t_l, t_w, t_h, g, r = _WEAPONS[weapon]
+        y = bed_y if body != 'NONE' else ((cab_rear + L / 2) / 2 if kind in _CABS else 0.0)
+        base = top + body_top
+        sockets.append(('TURRET', 0.0, y, base, t_l, {'gla_width': t_w, 'gla_height': t_h}))
+        for dx in ((-0.28 * t_w, 0.28 * t_w) if weapon in ('TWIN', 'ROCKETS') else (0.0,)):
+            sockets.append(('GUN', dx, y - t_l / 2 + t_h * 0.3, base + t_h * 0.5, r, {'gla_length': g, 'gla_pitch': 30.0 if weapon == 'ROCKETS' else 0.0}))
+    sockets.append(('LIGHT', hull_w * 0.3, -L / 2 + 0.05, floor + H * 0.5, 0.07))
+    return stations, sockets
+
+
+_CLASSIC = (('TANK', "Classic tank"), ('APC', "Classic armoured carrier"), ('JEEP', "Classic jeep"), ('TRUCK', "Classic truck"),
+            ('ARTILLERY', "Classic artillery"), ('AA', "Classic anti-aircraft"), ('LAUNCHER', "Classic rocket launcher"),
+            ('VAN', "Classic van"), ('TRACTOR', "Classic tractor"))
+for _kind, _label in _CLASSIC:
+    _PRESETS['V_' + _kind] = _classic(_kind)
+PRESET_ITEMS = PRESET_ITEMS + tuple(('V_' + k, label, "The same vehicle as in Models -> Vehicle, as a skeleton you can reshape") for k, label in _CLASSIC)
+
+
 # ---------------------------------------------------------------------------------------------- reading the skeleton
 
 def find_skeleton(context):
@@ -150,7 +224,9 @@ def read_skeleton(root):
                             'mirror': bool(obj.get("gla_mirror", True)), 'blades': int(obj.get("gla_blades", 3)),
                             'length': float(obj.get("gla_length", 0.0)), 'gauge': float(obj.get("gla_gauge", 1.435)),
                             'chord': float(obj.get("gla_chord", 0.0)), 'sweep': float(obj.get("gla_sweep", 0.0)),
-                            'dihedral': float(obj.get("gla_dihedral", 0.0)), 'height': float(obj.get("gla_height", 0.0))})
+                            'dihedral': float(obj.get("gla_dihedral", 0.0)), 'height': float(obj.get("gla_height", 0.0)),
+                            'width': float(obj.get("gla_width", 0.0)), 'pitch': float(obj.get("gla_pitch", 0.0)),
+                            'roadwheels': int(obj.get("gla_wheels", 2))})
     return stations, sockets
 
 
@@ -487,6 +563,8 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True)
         parts[name] = (parent, Vector(pivot), mesh[0], mesh[1], [tint] * len(mesh[1]), False)
 
     taken = {}
+    turrets = []
+    entries = sorted(entries, key=lambda e: e[0]['kind'] == 'GUN')
     for s, pos, side in entries:
         kind = s['kind']
         tag = {1: 'L', -1: 'R', 0: 'C'}[side]
@@ -515,8 +593,9 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True)
             span = max(0.2, length - 2 * size)
             w = size * 0.9
             add(name, pos, _band(size, span, w), (0.05, 0.05, 0.05))
-            for k, sy in enumerate((-span / 2, span / 2), 1):
-                add_child("%s_Wheel%d" % (name, k), name, pos + Vector((0, sy, 0)), _wheel(size * 0.85, w * 0.8, 14), _STEEL)
+            total = max(2, s['roadwheels'])
+            for k in range(total):
+                add_child("%s_Wheel%d" % (name, k + 1), name, pos + Vector((0, -span / 2 + span * k / (total - 1), 0)), _wheel(size * 0.85, w * 0.8, 14), _STEEL)
         elif kind == 'SKI':
             half = size
             w = max(0.1, half * 0.2)
@@ -599,6 +678,20 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True)
             strut2 = _limb((0, size * 0.3, size * 0.05), (tx, size * 0.3, zt - pos.z), 0.07, 0.07)
             v, f, c = _coloured((body, colour), (strut, _STEEL), (strut2, _STEEL))
             parts[name] = ("Body", Vector(pos), v, f, c, False)
+        elif kind == 'TURRET':
+            t_w = s['width'] or size * 0.9
+            t_h = s['height'] or size * 0.3
+            add(name, pos, _slab(size, t_h, t_w, t_h * 0.55, t_h * 0.2, 0.82), colour)
+            turrets.append((name, pos, size, t_w))
+        elif kind == 'GUN':
+            r = size
+            g = s['length'] or size * 25
+            sides = 8
+            tilt = Matrix.Rotation(-math.radians(s['pitch']), 3, 'X')
+            turn = Matrix.Rotation(-math.pi / 2, 3, 'Z')
+            bv, bf = _prism([(r * math.cos(2 * math.pi * k / sides), r * math.sin(2 * math.pi * k / sides)) for k in range(sides)], 0, g)
+            owner = next((t for t in turrets if abs(pos.x - t[1].x) < t[3] / 2 + 0.1 and abs(pos.y - t[1].y) < t[2] / 2 + 0.2), None)
+            parts[name] = (owner[0] if owner else "Body", Vector(pos), [tilt @ turn @ v for v in bv], bf, [_STEEL] * len(bf), False)
         elif kind == 'COUPLING':
             add(name, pos, _box(-size * 0.3, size * 0.3, -size, size, -size * 0.3, size * 0.3), _STEEL)
     return parts
@@ -673,7 +766,7 @@ def build_design(context, skel, colour=None, location=None):
                 bpy.data.meshes.remove(mesh)
     picture = _picture_data(skel)
     ends = {k: _end_data(skel, k) if picture is not None else None for k in ('FRONT', 'BACK')}
-    parts = design_parts(stations, sockets, colour, glass_bands=picture is None)
+    parts = design_parts(stations, sockets, colour, glass_bands=picture is None and bool(skel.get("gla_glass", True)))
     root = bpy.data.objects.new(skel.name + " Model", None)
     root["gla_design_model"] = skel.name
     context.scene.collection.objects.link(root)
@@ -734,7 +827,7 @@ def build_design(context, skel, colour=None, location=None):
 # ------------------------------------------------------------------------------------------------- the skeleton
 
 _RANGES = {"gla_round": (2.0, 8.0), "gla_blades": (2, 8), "gla_length": (0.2, 100.0), "gla_gauge": (0.5, 3.0), "gla_chord": (0.1, 30.0),
-           "gla_sweep": (-10.0, 20.0), "gla_dihedral": (-5.0, 10.0), "gla_height": (0.1, 10.0)}
+           "gla_sweep": (-10.0, 20.0), "gla_dihedral": (-5.0, 10.0), "gla_height": (0.1, 10.0), "gla_width": (0.2, 10.0), "gla_pitch": (-10.0, 80.0), "gla_wheels": (2, 14)}
 
 
 def _ranges(obj):
@@ -766,13 +859,13 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
     obj.empty_display_type = {'WHEEL': 'CIRCLE', 'DOOR': 'ARROWS', 'LIGHT': 'SPHERE', 'PROPELLER': 'CIRCLE', 'COUPLING': 'PLAIN_AXES',
                                 'TRACK': 'CUBE', 'SKI': 'SINGLE_ARROW', 'BOGIE': 'CUBE', 'LEG': 'CONE', 'HOVER': 'CIRCLE',
                                 'CHIMNEY': 'SINGLE_ARROW', 'THRUSTER': 'CONE', 'DRILL': 'CONE', 'WING': 'ARROWS', 'VFIN': 'SINGLE_ARROW',
-                                'ROTOR': 'CIRCLE', 'SCREW': 'CIRCLE', 'SAIL': 'CUBE', 'FLOAT': 'CUBE'}[kind]
+                                'ROTOR': 'CIRCLE', 'SCREW': 'CIRCLE', 'SAIL': 'CUBE', 'FLOAT': 'CUBE', 'TURRET': 'CUBE', 'GUN': 'SINGLE_ARROW'}[kind]
     obj.empty_display_size = size
     if kind == 'WHEEL':
         obj.rotation_euler = (0, math.pi / 2, 0)
     elif kind == 'THRUSTER':
         obj.rotation_euler = (-math.pi / 2, 0, 0)
-    elif kind in ('DRILL',):
+    elif kind in ('DRILL', 'GUN'):
         obj.rotation_euler = (math.pi / 2, 0, 0)
     elif kind == 'SCREW':
         obj.rotation_euler = (math.pi / 2, 0, 0)
@@ -783,6 +876,7 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
     obj["gla_mirror"] = mirror
     if kind == 'TRACK':
         obj["gla_length"] = size * 5
+        obj["gla_wheels"] = 2
     elif kind == 'BOGIE':
         obj["gla_gauge"] = 1.435
     elif kind == 'DRILL':
@@ -796,6 +890,12 @@ def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
         obj["gla_blades"] = 4
     if kind == 'SAIL':
         obj["gla_height"] = size * 0.8
+    elif kind == 'TURRET':
+        obj["gla_width"], obj["gla_height"] = size * 0.9, size * 0.3
+        obj["gla_mirror"] = False
+    elif kind == 'GUN':
+        obj["gla_length"], obj["gla_pitch"] = size * 25, 0.0
+        obj["gla_mirror"] = False
     for key, value in (extra or {}).items():
         obj[key] = value
     _ranges(obj)
@@ -812,6 +912,8 @@ def new_skeleton(context, preset='SPORTS', location=(0, 0, 0), colour=(0.55, 0.0
     root.empty_display_size = 0.5
     root["gla_skel"] = preset
     root["gla_colour"] = list(colour)
+    if preset.startswith("V_"):
+        root["gla_glass"] = False                                  # the classic vehicles have no window bands
     context.scene.collection.objects.link(root)
     root.location = location
     for y, zc, hw, hh, n in stations:
@@ -1014,7 +1116,7 @@ def skeleton_to_dict(root):
         elif obj.get("gla_socket"):
             sockets.append({'kind': obj["gla_socket"], 'location': list(obj.location), 'size': obj.empty_display_size,
                             'mirror': bool(obj.get("gla_mirror", True)),
-                            'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge", "gla_chord", "gla_sweep", "gla_dihedral", "gla_height") if k in obj}})
+                            'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge", "gla_chord", "gla_sweep", "gla_dihedral", "gla_height", "gla_width", "gla_pitch", "gla_wheels") if k in obj}})
     return {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(root.get("gla_colour", (0.55, 0.05, 0.04))),
             'stations': stations, 'sockets': sockets, 'picture': root.get("gla_picture"),
             'front': root.get("gla_front"), 'back': root.get("gla_back")}
@@ -1373,7 +1475,8 @@ class OBJECT_OT_GLASkeletonPicture(bpy.types.Operator):
         return {'FINISHED'}
 
 
-_SOCKET_PROPS = {'TRACK': (("gla_length", "Length"),), 'BOGIE': (("gla_gauge", "Gauge"),), 'DRILL': (("gla_length", "Length"), ("gla_blades", "Flutes")),
+_SOCKET_PROPS = {'TRACK': (("gla_length", "Length"), ("gla_wheels", "Wheels")), 'BOGIE': (("gla_gauge", "Gauge"),), 'DRILL': (("gla_length", "Length"), ("gla_blades", "Flutes")),
+                 'TURRET': (("gla_width", "Width"), ("gla_height", "Height")), 'GUN': (("gla_length", "Barrel length"), ("gla_pitch", "Pitch (degrees)")),
                  'WING': (("gla_chord", "Chord"), ("gla_sweep", "Sweep"), ("gla_dihedral", "Dihedral")), 'PROPELLER': (("gla_blades", "Blades"),),
                  'ROTOR': (("gla_blades", "Blades"),), 'SCREW': (("gla_blades", "Blades"),), 'SAIL': (("gla_height", "Height"),)}
 

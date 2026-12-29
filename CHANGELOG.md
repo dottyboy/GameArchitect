@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Draw a Vehicle**: the classic vehicles of Models → Vehicle (tank, armoured carrier, jeep, truck, artillery, anti-aircraft, rocket launcher, van, tractor) are available as skeletons, with the same hull, wheels or tracks (with road wheels), cab, bed and turret, so they can be reshaped. New points: **Turret** and **Gun**; a track can have road wheels.
 - **Draw a Vehicle**: the settings of the selected box (roundness) or point (size, track length, rail gauge, drill flutes, blades, wing chord / sweep / dihedral, mirror) are sliders in the panel, with sensible limits, instead of hidden custom properties.
 
 ## 0.76.0 — draw a vehicle: skeleton, picture, trains, aircraft, submarines
