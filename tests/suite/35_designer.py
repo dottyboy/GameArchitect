@@ -2,6 +2,7 @@
 # Draw a vehicle: stations and sockets in, a shell with parts out
 # ------------------------------------------------------------------------------
 import bmesh as _bm_mod
+import math
 print("\n--- Designer ---")
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
@@ -211,6 +212,58 @@ bpy.data.images.remove(_blank)
 check("Skeleton from picture: a picture with nothing in it gives no skeleton", addon.skeleton_from_image(bpy.context, _bp, 4.0, 1.8, 12) is None)
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
+
+# chains: a train, a road train, a car with a caravan
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.cursor.location = (0, 0, 0)
+scene.gla_chain_recipe, scene.gla_chain_count = 'TRAIN', 3
+bpy.ops.object.gla_chain_build()
+_head = bpy.context.view_layer.objects.active
+_units = [_head]
+while _units[-1].get("gla_chain_next"):
+    _units.append(bpy.data.objects[_units[-1]["gla_chain_next"]])
+check("Chain: a train is a locomotive and three rail cars, one behind the other", len(_units) == 4 and _head.get("gla_chain") == 4, str([u.name for u in _units]))
+_gap = []
+for _a, _b in zip(_units, _units[1:]):
+    _ra = addon.unit_couplings(_a)[1]
+    _fb = addon.unit_couplings(_b)[0]
+    _gap.append((_ra.matrix_world.translation - _fb.matrix_world.translation).length)
+check("Chain: each unit's front coupling sits on the rear coupling of the one before", max(_gap) < 1e-3, str([round(g, 4) for g in _gap]))
+_wh = [o for o in bpy.data.objects if "Wheel" in o.name and o.type == 'MESH']
+check("Chain: all 32 wheels of the train stand on the rails", len(_wh) == 32 and all(abs(_world_low(o)) < 1e-2 for o in _wh), "%d wheels, lows %s" % (len(_wh), sorted(set(round(_world_low(o), 2) for o in _wh))))
+_p1 = _units[1].matrix_world.translation.copy()
+_p0 = _units[0].matrix_world.translation.copy()
+_rc = addon.unit_couplings(_units[0])[1]
+_rc.rotation_euler.z = math.radians(25)
+bpy.context.view_layer.update()
+_p1b = _units[1].matrix_world.translation.copy()
+check("Chain: turning a coupling swings the unit behind it, and the one in front stays", (_p1b - _p1).length > 1.0 and (_units[0].matrix_world.translation - _p0).length < 1e-6)
+_rc.rotation_euler.z = 0
+_gl = os.path.join(tempfile.mkdtemp(), "train.glb")
+bpy.ops.object.gla_export_game_ready(filepath=_gl)
+check("A train exports Game-Ready", os.path.exists(_gl) and os.path.getsize(_gl) > 20000)
+_sk0 = next(o for o in bpy.data.objects if o.get("gla_skel") and o.get("gla_model") == _head.name)
+addon.build_design(bpy.context, _sk0)
+_head2 = bpy.data.objects[_sk0["gla_model"]]
+_gap2 = (addon.unit_couplings(_head2)[1].matrix_world.translation - addon.unit_couplings(_units[1])[0].matrix_world.translation).length
+check("Chain: generating the first unit again keeps the units behind it hooked on", _units[1].parent is not None and _gap2 < 1e-3, "%.4f" % _gap2)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.gla_chain_recipe, scene.gla_chain_count = 'ROADTRAIN', 2
+bpy.ops.object.gla_chain_build()
+_rt = bpy.context.view_layer.objects.active
+_wh = [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith("Wheel_")]
+check("Chain: a road train has a cab and two trailers, all on the ground", _rt.get("gla_chain") == 3 and len(_wh) == 6 + 8 and all(abs(_world_low(o)) < 1e-2 for o in _wh),
+      "%d wheels" % len(_wh))
+scene.gla_skel_preset = 'CARAVAN'
+bpy.context.view_layer.objects.active = _rt
+bpy.ops.object.gla_chain_add()
+_last = bpy.context.view_layer.objects.active
+check("Chain: Hook On a Unit adds a caravan behind the end of the chain", _last.get("gla_chain_previous") and len([o for o in bpy.data.objects if o.get("gla_design_model") is not None]) == 4)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.gla_skel_preset = 'SPORTS'
 
 # the operators
 for _o in list(bpy.data.objects):

@@ -14,7 +14,7 @@ import random
 import bmesh
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from .nature import _select, _set_active_colour, _vertex_colour_material
 from .vehicles import _prism, _wheel
@@ -33,6 +33,9 @@ PRESET_ITEMS = (('SPORTS', "Sports car", "Low fastback with wide rear wings"), (
                 ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"),
                 ('TRACKED', "Tracked", "A boxy hull on two caterpillar tracks"), ('SNOW', "Snow sled", "Skis in front, a track behind"),
                 ('RAILCAR', "Rail car", "A long car on two bogies with couplings"), ('WALKER', "Walker", "A body on four jointed legs"),
+                ('LOCO', "Locomotive", "A rail unit with a cab, two bogies and couplings at both ends"),
+                ('TRUCKCAB', "Truck cab", "A tractor unit with a hitch at the back"), ('TRAILER', "Trailer", "A long box on rear axles, hitch in front and behind"),
+                ('CARAVAN', "Caravan", "A small trailer on one axle"),
                 ('FUTURE', "Hover wedge", "A flat wedge on levitators with thrusters"), ('STEAMPUNK', "Steam wagon", "A boiler body, big wheels, chimneys and a fan"),
                 ('FRANKEN', "Franken", "Tracks, wheels, levitators, a fan, a chimney and thrusters on one body"))
 RING = 40
@@ -53,7 +56,7 @@ _PRESETS = {
     'SEDAN': ([(-2.3, 0.5, 0.75, 0.2, 3.0), (-1.7, 0.6, 0.85, 0.3, 3.4), (-0.9, 0.68, 0.9, 0.38, 3.4), (-0.5, 0.88, 0.88, 0.58, 3.4),
                (0.6, 0.88, 0.88, 0.58, 3.4), (1.0, 0.78, 0.9, 0.48, 3.4), (1.7, 0.7, 0.9, 0.4, 3.4), (2.3, 0.62, 0.82, 0.32, 3.0)],
               [('WHEEL', 0.88, -1.4, 0.33, 0.33), ('WHEEL', 0.88, 1.4, 0.33, 0.33), ('DOOR', 0.9, -0.35, 0.85, 0.9),
-               ('DOOR', 0.9, 0.6, 0.85, 0.8), ('LIGHT', 0.6, -2.25, 0.62, 0.1), ('LIGHT', 0.6, 2.25, 0.7, 0.08)]),
+               ('DOOR', 0.9, 0.6, 0.85, 0.8), ('LIGHT', 0.6, -2.25, 0.62, 0.1), ('LIGHT', 0.6, 2.25, 0.7, 0.08), ('COUPLING', 0.0, 2.45, 0.5, 0.15)]),
     'BUS': ([(-5.5, 1.4, 1.1, 1.2, 5.0), (-5.0, 1.65, 1.25, 1.4, 5.0), (0.0, 1.7, 1.28, 1.45, 6.0), (5.0, 1.7, 1.28, 1.45, 6.0),
              (5.5, 1.7, 1.2, 1.4, 5.0)],
             [('WHEEL', 1.15, -3.7, 0.5, 0.5), ('WHEEL', 1.15, 3.4, 0.5, 0.5), ('DOOR', 1.28, -2.0, 1.1, 1.2),
@@ -69,6 +72,18 @@ _PRESETS = {
                  (7.0, 2.3, 1.1, 1.1, 5.0)],
                 [('BOGIE', 0.0, -4.8, 0.45, 0.45), ('BOGIE', 0.0, 4.8, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2),
                  ('COUPLING', 0.0, 7.3, 1.0, 0.2), ('DOOR', 1.4, -5.0, 1.9, 1.1), ('LIGHT', 0.6, -6.95, 1.4, 0.15)]),
+    'LOCO': ([(-7.0, 2.3, 1.1, 1.1, 5.0), (-6.4, 2.4, 1.35, 1.25, 5.0), (-4.5, 2.7, 1.45, 1.55, 6.0), (0.0, 2.45, 1.45, 1.35, 6.0),
+              (6.4, 2.4, 1.35, 1.25, 5.0), (7.0, 2.3, 1.1, 1.1, 5.0)],
+             [('BOGIE', 0.0, -4.5, 0.45, 0.45), ('BOGIE', 0.0, 4.5, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2), ('COUPLING', 0.0, 7.3, 1.0, 0.2),
+              ('DOOR', 1.45, -4.5, 2.0, 1.1), ('LIGHT', 0.6, -6.95, 1.5, 0.18)]),
+    'TRUCKCAB': ([(-3.0, 1.5, 1.2, 1.0, 4.0), (-2.4, 1.7, 1.3, 1.2, 5.0), (-1.0, 1.7, 1.3, 1.2, 5.0), (-0.7, 0.95, 1.2, 0.35, 5.0), (3.0, 0.95, 1.2, 0.3, 4.0)],
+                 [('WHEEL', 1.2, -2.0, 0.55, 0.55), ('WHEEL', 1.2, 2.0, 0.55, 0.55), ('WHEEL', 1.2, 2.8, 0.55, 0.55), ('DOOR', 1.3, -1.7, 1.7, 1.0),
+                  ('LIGHT', 0.8, -2.95, 1.0, 0.12), ('COUPLING', 0.0, 2.4, 1.3, 0.2)]),
+    'TRAILER': ([(-6.0, 2.3, 1.25, 1.2, 8.0), (6.0, 2.3, 1.25, 1.2, 8.0)],
+                [('WHEEL', 1.2, 4.0, 0.5, 0.5), ('WHEEL', 1.2, 5.0, 0.5, 0.5), ('COUPLING', 0.0, -6.2, 1.2, 0.2), ('COUPLING', 0.0, 6.2, 1.0, 0.2),
+                 ('LIGHT', 0.9, 6.0, 1.2, 0.1)]),
+    'CARAVAN': ([(-2.5, 1.4, 0.9, 0.8, 4.0), (-2.2, 1.5, 1.05, 0.95, 5.0), (2.2, 1.5, 1.05, 0.95, 5.0), (2.5, 1.4, 0.9, 0.8, 4.0)],
+                [('WHEEL', 1.12, 0.4, 0.38, 0.38), ('COUPLING', 0.0, -2.7, 0.6, 0.15), ('DOOR', 1.05, 1.0, 1.3, 0.8), ('LIGHT', 0.7, 2.45, 0.9, 0.08)]),
     'FUTURE': ([(-3.2, 0.5, 0.6, 0.14, 2.6), (-1.5, 0.55, 1.0, 0.2, 3.0), (1.0, 0.6, 1.1, 0.25, 3.0), (3.0, 0.6, 0.9, 0.22, 2.6)],
                [('HOVER', 0.8, -1.9, 0.3, 0.45), ('HOVER', 0.8, 1.9, 0.3, 0.45), ('THRUSTER', 0.5, 3.0, 0.6, 0.22), ('LIGHT', 0.3, -3.1, 0.5, 0.07)]),
     'STEAMPUNK': ([(-2.2, 1.4, 0.8, 0.7, 2.2), (-1.2, 1.5, 1.0, 0.9, 2.2), (1.0, 1.5, 1.0, 0.9, 2.2), (2.2, 1.3, 0.8, 0.7, 2.2)],
@@ -436,15 +451,20 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
     return parts
 
 
-def build_design(context, skel, colour=None):
+def build_design(context, skel, colour=None, location=None):
     """Generates (or regenerates) the model of a skeleton -> its root empty."""
     stations, sockets = read_skeleton(skel)
     if len(stations) < 2:
         return None
     colour = tuple(colour if colour is not None else skel.get("gla_colour", (0.55, 0.05, 0.04)))
     old = bpy.data.objects.get(skel.get("gla_model", ""))
+    before = after = None
+    chain = 0
     if old is not None:
-        for obj in [old] + list(old.children_recursive):
+        before = bpy.data.objects.get(old.get("gla_chain_previous", ""))
+        after = bpy.data.objects.get(old.get("gla_chain_next", ""))
+        chain = old.get("gla_chain", 0)
+        for obj in [old] + _unit_parts(old):
             mesh = obj.data if obj.type == 'MESH' else None
             bpy.data.objects.remove(obj)
             if mesh is not None and mesh.users == 0:
@@ -477,9 +497,15 @@ def build_design(context, skel, colour=None):
     for name, (parent, pivot, *_rest) in parts.items():
         made[name].parent = made[parent]
         made[name].location = pivot - pivots[parent]
-    root.location = skel.matrix_world.translation
+    root.location = location if location is not None else skel.matrix_world.translation
     skel["gla_model"] = root.name
     context.view_layer.update()
+    if chain:
+        root["gla_chain"] = chain
+    if before is not None:                                         # the unit stays hooked on where it was
+        attach_unit(context, before, root)
+    if after is not None:
+        attach_unit(context, root, after)
     return root
 
 
@@ -540,6 +566,118 @@ def new_skeleton(context, preset='SPORTS', location=(0, 0, 0), colour=(0.55, 0.0
         _add_socket(context, root, kind, (x, y, z), size, extra=extra[0] if extra else None)
     context.view_layer.update()
     return root
+
+
+# ------------------------------------------------------------------------------------- chains: trailers and trains
+
+def _unit_parts(model):
+    """The parts of one unit (not of the units hooked on behind it)."""
+    out, todo = [], list(model.children)
+    while todo:
+        o = todo.pop()
+        if o.get("gla_design_model") is not None:
+            continue
+        out.append(o)
+        todo += list(o.children)
+    return out
+
+
+def _body_span(model):
+    body = next((o for o in _unit_parts(model) if o.name.split(".")[0] == "Body"), None)
+    ys = [v.co.y for v in body.data.vertices]
+    return min(ys), max(ys)
+
+
+def unit_couplings(model):
+    """-> (front coupling part, rear coupling part), None where the unit has none."""
+    lo, hi = _body_span(model)
+    mid = (lo + hi) / 2
+    parts = [o for o in _unit_parts(model) if o.name.startswith("Coupling_")]
+    front = min((o for o in parts if o.location.y < mid), key=lambda o: o.location.y, default=None)
+    rear = max((o for o in parts if o.location.y >= mid), key=lambda o: o.location.y, default=None)
+    return front, rear
+
+
+def attach_unit(context, previous, unit, gap=0.0):
+    """Hook `unit` on behind `previous`: its front coupling sits on the rear coupling of the one before, and it swings around it."""
+    _front_prev, rear = unit_couplings(previous)
+    front, _rear = unit_couplings(unit)
+    context.view_layer.update()
+    if rear is None or front is None:                              # no couplings: butt the bodies together
+        unit.parent = previous
+        unit.matrix_parent_inverse = Matrix.Identity(4)
+        unit.location = (0, _body_span(previous)[1] - _body_span(unit)[0] + gap, 0)
+    else:
+        unit.parent = rear
+        unit.matrix_parent_inverse = Matrix.Identity(4)
+        unit.location = (-front.location.x, -front.location.y + gap, 0)
+        context.view_layer.update()
+        top = previous
+        while top.parent is not None:
+            top = top.parent
+        unit.location.z = top.matrix_world.translation.z - rear.matrix_world.translation.z
+    previous["gla_chain_next"] = unit.name
+    unit["gla_chain_previous"] = previous.name
+    context.view_layer.update()
+
+
+def build_chain(context, skeletons, colours=None, gap=0.0):
+    """Builds every skeleton and hooks the units on one behind the other -> the first unit's model."""
+    models = [build_design(context, sk, colours[i] if colours else None) for i, sk in enumerate(skeletons)]
+    for i in range(1, len(models)):
+        attach_unit(context, models[i - 1], models[i], gap)
+    models[0]["gla_chain"] = len(models)
+    return models[0]
+
+
+CHAIN_ITEMS = (('TRAIN', "Train", "A locomotive and rail cars"), ('ROADTRAIN', "Road train", "A truck cab and trailers"),
+               ('CARAVAN', "Car and caravan", "A sedan pulling a caravan"))
+_CHAINS = {'TRAIN': ('LOCO', 'RAILCAR'), 'ROADTRAIN': ('TRUCKCAB', 'TRAILER'), 'CARAVAN': ('SEDAN', 'CARAVAN')}
+
+
+def _unit_model(obj):
+    while obj is not None and obj.get("gla_design_model") is None:
+        obj = obj.parent
+    return obj
+
+
+class OBJECT_OT_GLAChainBuild(bpy.types.Operator):
+    """Build a train, road train or car with caravan: units hooked on one behind the other, each swinging on its coupling"""
+    bl_idname = "object.gla_chain_build"
+    bl_label = "Build Chain"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = context.scene
+        head, tail = _CHAINS[s.gla_chain_recipe]
+        colour = tuple(s.gla_skel_colour)
+        skeletons = [new_skeleton(context, head, s.cursor.location.copy(), colour)]
+        for i in range(s.gla_chain_count):
+            skeletons.append(new_skeleton(context, tail, (s.cursor.location.x - 12.0 * (i + 1), s.cursor.location.y, s.cursor.location.z),
+                                          tuple(c * 0.85 for c in colour)))
+        _select(context, build_chain(context, skeletons, [tuple(sk["gla_colour"]) for sk in skeletons]))
+        return {'FINISHED'}
+
+
+class OBJECT_OT_GLAChainAdd(bpy.types.Operator):
+    """Hook one more unit (the skeleton chosen in 'Start from') on behind the selected vehicle or the end of its chain"""
+    bl_idname = "object.gla_chain_add"
+    bl_label = "Hook On a Unit"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = context.scene
+        last = _unit_model(context.view_layer.objects.active)
+        if last is None:
+            self.report({'ERROR'}, "Select a generated vehicle first")
+            return {'CANCELLED'}
+        while last.get("gla_chain_next") and bpy.data.objects.get(last["gla_chain_next"]) is not None:
+            last = bpy.data.objects[last["gla_chain_next"]]
+        sk = new_skeleton(context, s.gla_skel_preset, (last.matrix_world.translation.x - 12.0, last.matrix_world.translation.y, 0), tuple(s.gla_skel_colour))
+        unit = build_design(context, sk, tuple(sk["gla_colour"]))
+        attach_unit(context, last, unit)
+        _select(context, unit)
+        return {'FINISHED'}
 
 
 class OBJECT_OT_GLASkeletonNew(bpy.types.Operator):
@@ -910,6 +1048,13 @@ def _draw_designer(layout, scene):
     row.operator("object.gla_skel_load", icon='FILE_FOLDER')
     row.operator("object.gla_skel_save", icon='FILE_TICK')
     col = layout.column(align=True)
+    col.label(text="Trailers and trains")
+    row = col.row(align=True)
+    row.prop(scene, "gla_chain_recipe", text="")
+    row.prop(scene, "gla_chain_count", text="")
+    col.operator("object.gla_chain_build", icon='LINKED')
+    col.operator("object.gla_chain_add", icon='PLUS')
+    col = layout.column(align=True)
     col.label(text="2. Shape it: scale and move the boxes")
     col.operator("object.gla_skel_station", icon='MESH_PLANE')
     row = col.row(align=True)
@@ -923,7 +1068,7 @@ def _draw_designer(layout, scene):
     big.operator("object.gla_skel_generate", icon='AUTO')
 
 
-DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
+DESIGNER_CLASSES = (OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
 DESIGNER_PROPS = {
     "gla_skel_preset": lambda: EnumProperty(name="Start from", items=PRESET_ITEMS, default='SPORTS'),
     "gla_skel_socket": lambda: EnumProperty(name="Socket", items=SOCKET_ITEMS, default='WHEEL'),
@@ -931,6 +1076,8 @@ DESIGNER_PROPS = {
     "gla_skel_width": lambda: FloatProperty(name="Width (m)", default=1.8, min=0.2, max=8.0),
     "gla_skel_count": lambda: IntProperty(name="Stations", default=12, min=3, max=40),
     "gla_skel_flip": lambda: BoolProperty(name="Front on the right", default=False),
+    "gla_chain_recipe": lambda: EnumProperty(name="Chain", items=CHAIN_ITEMS, default='TRAIN'),
+    "gla_chain_count": lambda: IntProperty(name="Units behind", default=3, min=1, max=12),
     "gla_skel_style": lambda: EnumProperty(name="Style", items=STYLE_ITEMS, default='ANY'),
     "gla_skel_seed": lambda: IntProperty(name="Seed", default=1, min=0),
     "gla_skel_colour": lambda: FloatVectorProperty(name="Paint", subtype='COLOR', size=3, min=0, max=1, default=(0.55, 0.05, 0.04)),
