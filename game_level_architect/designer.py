@@ -617,6 +617,17 @@ def _picture_data(skel):
     return info if bpy.path.abspath(info.get("path", "")) and __import__("os").path.exists(bpy.path.abspath(info["path"])) else None
 
 
+def _end_data(skel, which):
+    raw = skel.get("gla_front" if which == 'FRONT' else "gla_back")
+    if not raw:
+        return None
+    try:
+        info = json.loads(raw)
+    except ValueError:
+        return None
+    return info if __import__("os").path.exists(bpy.path.abspath(info.get("path", ""))) else None
+
+
 def picture_uv(info, p):
     """The picture's (u, v) for the point p (skeleton coordinates): the side view projected along X."""
     col = (info['c0'] + (p.y + info['length'] / 2) / info['metre']) if not info['flip'] else (info['c0'] + info['mw'] - 1 - (p.y + info['length'] / 2) / info['metre'])
@@ -661,6 +672,7 @@ def build_design(context, skel, colour=None, location=None):
             if mesh is not None and mesh.users == 0:
                 bpy.data.meshes.remove(mesh)
     picture = _picture_data(skel)
+    ends = {k: _end_data(skel, k) if picture is not None else None for k in ('FRONT', 'BACK')}
     parts = design_parts(stations, sockets, colour, glass_bands=picture is None)
     root = bpy.data.objects.new(skel.name + " Model", None)
     root["gla_design_model"] = skel.name
@@ -679,14 +691,26 @@ def build_design(context, skel, colour=None, location=None):
             for loop in f.loops:
                 loop[layer] = (*tint, 1.0)
         if textured:
+            bm.normal_update()
             for f in bm.faces:
+                end = None
+                if name.split(".")[0] == "Body":
+                    if f.normal.y < -0.35 and ends['FRONT'] is not None:
+                        end = 'FRONT'
+                    elif f.normal.y > 0.35 and ends['BACK'] is not None:
+                        end = 'BACK'
+                f.material_index = 0 if end is None else (1 if end == 'FRONT' else 2)
                 for loop in f.loops:
-                    loop[uvs].uv = picture_uv(picture, pivot + loop.vert.co)
+                    p = pivot + loop.vert.co
+                    loop[uvs].uv = picture_uv(picture, p) if end is None else picture_uv_end(ends[end], p, end == 'BACK')
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         bm.free()
         _set_active_colour(mesh)
         mesh.materials.append(_picture_material(picture) if textured else material)
+        if textured and name.split(".")[0] == "Body":
+            mesh.materials.append(_picture_material(ends['FRONT']) if ends['FRONT'] else _picture_material(picture))
+            mesh.materials.append(_picture_material(ends['BACK']) if ends['BACK'] else _picture_material(picture))
         obj = bpy.data.objects.new(name, mesh)
         obj["gla_part"] = name
         context.scene.collection.objects.link(obj)
@@ -974,7 +998,8 @@ def skeleton_to_dict(root):
                             'mirror': bool(obj.get("gla_mirror", True)),
                             'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge", "gla_chord", "gla_sweep", "gla_dihedral", "gla_height") if k in obj}})
     return {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(root.get("gla_colour", (0.55, 0.05, 0.04))),
-            'stations': stations, 'sockets': sockets, 'picture': root.get("gla_picture")}
+            'stations': stations, 'sockets': sockets, 'picture': root.get("gla_picture"),
+            'front': root.get("gla_front"), 'back': root.get("gla_back")}
 
 
 def skeleton_from_dict(context, data, location=(0, 0, 0)):
@@ -985,8 +1010,9 @@ def skeleton_from_dict(context, data, location=(0, 0, 0)):
     root.empty_display_size = 0.5
     root["gla_skel"] = "FILE"
     root["gla_colour"] = list(data.get('colour', (0.55, 0.05, 0.04)))
-    if data.get('picture'):
-        root["gla_picture"] = data['picture']
+    for key, prop in (('picture', "gla_picture"), ('front', "gla_front"), ('back', "gla_back")):
+        if data.get(key):
+            root[prop] = data[key]
     context.scene.collection.objects.link(root)
     root.location = location
     for st in data['stations']:
@@ -998,9 +1024,8 @@ def skeleton_from_dict(context, data, location=(0, 0, 0)):
     return root
 
 
-def skeleton_from_image(context, path, length=4.5, width=1.8, count=12, flip=False, location=(0, 0, 0)):
-    """A skeleton from a side view: the silhouette gives the stations, dark round feet at the bottom give the wheels.
-    The picture needs a plain background (or transparency). The front is on the left unless `flip`."""
+def _read_silhouette(path):
+    """-> (mask, rgb, c0, r0, w, h) of the vehicle in a picture, cropped to its box (row 0 at the top); None if there is nothing."""
     import numpy as np
     img = bpy.data.images.load(path, check_existing=False)
     try:
@@ -1035,8 +1060,17 @@ def skeleton_from_image(context, path, length=4.5, width=1.8, count=12, flip=Fal
     c_ok = np.where(col_n >= max(2, 0.01 * h))[0]
     r_ok = np.where(row_n >= max(2, 0.01 * w))[0]
     c0, c1, r0, r1 = c_ok.min(), c_ok.max(), r_ok.min(), r_ok.max()
-    mask = mask[r0:r1 + 1, c0:c1 + 1]
-    rgb = rgb[r0:r1 + 1, c0:c1 + 1]
+    return mask[r0:r1 + 1, c0:c1 + 1], rgb[r0:r1 + 1, c0:c1 + 1], int(c0), int(r0), int(w), int(h)
+
+
+def skeleton_from_image(context, path, length=4.5, width=1.8, count=12, flip=False, location=(0, 0, 0)):
+    """A skeleton from a side view: the silhouette gives the stations, dark round feet at the bottom give the wheels.
+    The picture needs a plain background (or transparency). The front is on the left unless `flip`."""
+    import numpy as np
+    seen = _read_silhouette(path)
+    if seen is None:
+        return None
+    mask, rgb, c0, r0, w, h = seen
     mh, mw = mask.shape
     metre = length / mw
     tops = np.array([np.argmax(mask[:, x]) if mask[:, x].any() else mh for x in range(mw)], dtype=float)
@@ -1171,6 +1205,82 @@ class OBJECT_OT_GLASkeletonRandom(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def skeleton_add_view(context, root, path, which='FRONT'):
+    """A front (or back) picture for a skeleton made from a side view. The front gives the real width of every station and
+    the wheel positions; both are projected onto the nose / tail of the body. -> True, or False if no vehicle is in the picture."""
+    import numpy as np
+    side = json.loads(root.get("gla_picture") or "{}")
+    if not side:
+        raise ValueError("this skeleton was not made from a picture")
+    seen = _read_silhouette(path)
+    if seen is None:
+        return False
+    mask, _rgb, c0, r0, w, h = seen
+    mh, mw = mask.shape
+    metre = side['mh'] * side['metre'] / mh                         # the same height as the side view, so the same scale
+    ext = np.full((mh, 2), -1.0)
+    for r in range(mh):
+        cols = np.where(mask[r])[0]
+        if len(cols):
+            ext[r] = (cols.min(), cols.max())
+    mid = float(np.median([(a + b) / 2 for a, b in ext if a >= 0]))
+    if which == 'FRONT':
+        def half(z0, z1):
+            rows = [int(round((mh - 1) - z / metre)) for z in (z0, z1)]
+            lo, hi = max(0, min(rows)), min(mh - 1, max(rows))
+            widths = [(ext[r][1] - ext[r][0] + 1) / 2 * metre for r in range(lo, hi + 1) if ext[r][0] >= 0]
+            return max(widths) if widths else None
+        for obj in root.children:
+            if obj.get("gla_station") is not None:
+                hw = half(obj.location.z - 0.3 * abs(obj.scale.z), obj.location.z + 0.9 * abs(obj.scale.z))
+                if hw:
+                    obj.scale.x = max(0.05, hw)
+            elif obj.get("gla_socket") == 'WHEEL':
+                hw = half(obj.empty_display_size * 0.6, obj.empty_display_size * 1.4)
+                if hw:
+                    obj.location.x = math.copysign(max(0.05, hw - 0.4 * obj.empty_display_size), obj.location.x or 1.0)
+    root["gla_front" if which == 'FRONT' else "gla_back"] = json.dumps({
+        'path': path, 'c0': c0, 'r0': r0, 'mw': int(mw), 'mh': int(mh), 'w': w, 'h': h, 'metre': float(metre), 'mid': mid})
+    context.view_layer.update()
+    return True
+
+
+def picture_uv_end(info, p, back):
+    """The (u, v) of a front or back picture for the point p: projected along Y; a back view is seen mirrored."""
+    col = info['c0'] + info['mid'] + (-p.x if back else p.x) / info['metre']
+    row = info['r0'] + (info['mh'] - 1) - p.z / info['metre']
+    return (col + 0.5) / info['w'], 1.0 - (row + 0.5) / info['h']
+
+
+class OBJECT_OT_GLASkeletonView(bpy.types.Operator):
+    """Add a front or back picture to a skeleton made from a side view: it gives the real width and the look of the nose or tail"""
+    bl_idname = "object.gla_skel_view"
+    bl_label = "Add Front / Back Picture"
+    bl_options = {'REGISTER', 'UNDO'}
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default="*.png;*.jpg;*.jpeg;*.webp;*.bmp", options={'HIDDEN'})
+    which: EnumProperty(items=(('FRONT', "Front", ""), ('BACK', "Back", "")), default='FRONT')
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        root = find_skeleton(context)
+        if root is None or not root.get("gla_picture"):
+            self.report({'ERROR'}, "Select a skeleton made with Skeleton from Picture")
+            return {'CANCELLED'}
+        try:
+            ok = skeleton_add_view(context, root, bpy.path.abspath(self.filepath), self.which)
+        except (RuntimeError, OSError, ValueError) as exc:
+            self.report({'ERROR'}, "Cannot use the picture: %s" % exc)
+            return {'CANCELLED'}
+        if not ok:
+            self.report({'ERROR'}, "No vehicle found: use a front or back view on a plain background")
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class OBJECT_OT_GLASkeletonSave(bpy.types.Operator):
     """Save the skeleton (stations and sockets) to a file, to use again or share"""
     bl_idname = "object.gla_skel_save"
@@ -1263,6 +1373,9 @@ def _draw_designer(layout, scene):
     col.prop(scene, "gla_skel_texture")
     col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
     row = col.row(align=True)
+    row.operator("object.gla_skel_view", text="Front Picture", icon='IMAGE_DATA').which = 'FRONT'
+    row.operator("object.gla_skel_view", text="Back Picture", icon='IMAGE_DATA').which = 'BACK'
+    row = col.row(align=True)
     row.operator("object.gla_skel_load", icon='FILE_FOLDER')
     row.operator("object.gla_skel_save", icon='FILE_TICK')
     col = layout.column(align=True)
@@ -1288,7 +1401,7 @@ def _draw_designer(layout, scene):
     _draw_rails(layout.box(), scene)
 
 
-DESIGNER_CLASSES = (OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
+DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonView, OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
 DESIGNER_PROPS = {
     "gla_skel_preset": lambda: EnumProperty(name="Start from", items=PRESET_ITEMS, default='SPORTS'),
     "gla_skel_socket": lambda: EnumProperty(name="Socket", items=SOCKET_ITEMS, default='WHEEL'),

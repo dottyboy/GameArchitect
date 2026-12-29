@@ -258,6 +258,38 @@ bpy.data.images.remove(_img2)
 _pic["gla_use_picture"] = False
 addon.build_design(bpy.context, _pic)
 check("Picture as the surface: switched off, the Body goes back to vertex colours", bpy.data.objects["Body"].data.materials[0].name.startswith("GLA_Design"))
+# a front picture gives the real width and the look of the nose
+_f = _np.ones((200, 200, 4), dtype=_np.float32)
+_fy, _fx = _np.mgrid[0:200, 0:200]
+_f[(_fx > 50) & (_fx < 150) & (_fy > 19) & (_fy < 141), :3] = (0.1, 0.1, 0.8)
+_fi = bpy.data.images.new("car_front", 200, 200, alpha=True)
+_fi.pixels.foreach_set(_f.reshape(-1))
+_fi.filepath_raw = os.path.join(tempfile.mkdtemp(), "front.png")
+_fi.file_format = 'PNG'
+_fi.save()
+_fpath = _fi.filepath_raw
+bpy.data.images.remove(_fi)
+_pic["gla_use_picture"] = True
+check("Front picture: accepted for a skeleton made from a picture", addon.skeleton_add_view(bpy.context, _pic, _fpath, 'FRONT'))
+_hw = sorted(abs(c.scale.x) for c in _pic.children if c.get("gla_station") is not None)
+_wx = [abs(c.location.x) for c in _pic.children if c.get("gla_socket") == 'WHEEL']
+check("Front picture: the stations are as wide as the car in it (1.1 m), the wheels follow", all(abs(h - 0.55) < 0.04 for h in _hw[-6:]) and all(abs(x - (0.55 - 0.4 * 0.35)) < 0.08 for x in _wx), "%s %s" % (_hw[-3:], _wx))
+addon.build_design(bpy.context, _pic)
+_b = bpy.data.objects["Body"]
+_nose = [p for p in _b.data.polygons if p.material_index == 1]
+check("Front picture: the nose faces use it as their own material and take its blue", len(_b.data.materials) == 3 and len(_nose) > 10, "%d nose faces" % len(_nose))
+_nuv = _np.array([_b.data.uv_layers["UVMap"].data[l].uv for p in _nose for l in p.loop_indices])
+_img3 = bpy.data.images.load(_fpath)
+_fp = _np.array(_img3.pixels[:], dtype=_np.float32).reshape(200, 200, 4)
+_nc = _fp[(_nuv[:, 1] * 199).clip(0, 199).astype(int), (_nuv[:, 0] * 199).clip(0, 199).astype(int)]
+check("Front picture: the UVs of the nose point at the car in the front picture", float(((_nc[:, 2] > _nc[:, 0] + 0.4)).mean()) > 0.6, "blue %.2f" % float((_nc[:, 2] > _nc[:, 0] + 0.4).mean()))
+bpy.data.images.remove(_img3)
+try:
+    addon.skeleton_add_view(bpy.context, addon.new_skeleton(bpy.context, 'SEDAN'), _fpath, 'FRONT')
+    _refused = False
+except ValueError:
+    _refused = True
+check("Front picture: a skeleton not made from a picture refuses it", _refused)
 _blank = bpy.data.images.new("blank", 64, 64, alpha=True)
 _blank.pixels.foreach_set(_np.ones(64 * 64 * 4, dtype=_np.float32))
 _blank.filepath_raw = os.path.join(tempfile.mkdtemp(), "blank.png")
