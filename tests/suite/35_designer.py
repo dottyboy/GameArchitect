@@ -243,6 +243,21 @@ check("Skeleton from picture: the car's own colour is the paint", abs(_pic["gla_
 _model = addon.build_design(bpy.context, _pic)
 check("Skeleton from picture: Generate gives a car with four wheels on the ground",
       len([o for o in bpy.data.objects if o.name.startswith("Wheel_")]) == 4 and all(abs(_world_low(o)) < 1e-2 for o in bpy.data.objects if o.name.startswith("Wheel_")))
+_body = bpy.data.objects["Body"]
+_uv = _body.data.uv_layers.get("UVMap")
+_img2 = bpy.data.images.load(_path)
+_pix = _np.array(_img2.pixels[:], dtype=_np.float32).reshape(_H, _W, 4)
+_us = _np.array([l.uv for l in _uv.data]) if _uv else _np.zeros((1, 2))
+_cols = _pix[(_us[:, 1] * (_H - 1)).clip(0, _H - 1).astype(int), (_us[:, 0] * (_W - 1)).clip(0, _W - 1).astype(int)]
+_red = float(((_cols[:, 0] > _cols[:, 1] + 0.3) & (_cols[:, 0] > _cols[:, 2] + 0.3)).mean())
+check("Picture as the surface: the Body has the picture as its material, UVs inside the picture, and takes the car's red from it",
+      _body.data.materials[0].name.startswith("GLA_Picture") and _uv is not None and _us.min() >= -1e-4 and _us.max() <= 1 + 1e-4 and _red > 0.7, "red %.2f" % _red)
+check("Picture as the surface: doors and wheels use the picture too, the other parts keep their vertex colours",
+      all(o.data.materials[0].name.startswith("GLA_Picture") for o in bpy.data.objects if o.name.startswith("Wheel_")))
+bpy.data.images.remove(_img2)
+_pic["gla_use_picture"] = False
+addon.build_design(bpy.context, _pic)
+check("Picture as the surface: switched off, the Body goes back to vertex colours", bpy.data.objects["Body"].data.materials[0].name.startswith("GLA_Design"))
 _blank = bpy.data.images.new("blank", 64, 64, alpha=True)
 _blank.pixels.foreach_set(_np.ones(64 * 64 * 4, dtype=_np.float32))
 _blank.filepath_raw = os.path.join(tempfile.mkdtemp(), "blank.png")

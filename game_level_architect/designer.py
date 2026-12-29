@@ -436,7 +436,7 @@ def _expand(sockets):
     return out
 
 
-def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
+def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True):
     """{name: (parent name or None, pivot, verts about the pivot, faces, face colours, smooth)} in the skeleton's frame."""
     st = _prepare(stations)
     colour = tuple(colour)
@@ -467,7 +467,7 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
             sec = secs[i]
             mid = sum((verts[j] for j in face), Vector()) / 4
             u, side_ness = (mid.z - sec['zc']) / sec['hh'], abs(mid.x - sec['x']) / sec['hw']
-            glass = 0.2 <= u <= 0.65 and side_ness > 0.6 and 0.1 < f < 0.9 and sec['zc'] + sec['hh'] >= 0.8 * roof
+            glass = glass_bands and 0.2 <= u <= 0.65 and side_ness > 0.6 and 0.1 < f < 0.9 and sec['zc'] + sec['hh'] >= 0.8 * roof
             colours.append(_GLASS if glass else colour)
     for end, ring in ((0, 0), (1, count - 1)):
         centre = len(verts)
@@ -604,6 +604,44 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
     return parts
 
 
+
+def _picture_data(skel):
+    """The side-view picture a skeleton was made from, if its file is still there and the user wants it as the surface."""
+    raw = skel.get("gla_picture")
+    if not raw or not skel.get("gla_use_picture", True):
+        return None
+    try:
+        info = json.loads(raw)
+    except ValueError:
+        return None
+    return info if bpy.path.abspath(info.get("path", "")) and __import__("os").path.exists(bpy.path.abspath(info["path"])) else None
+
+
+def picture_uv(info, p):
+    """The picture's (u, v) for the point p (skeleton coordinates): the side view projected along X."""
+    col = (info['c0'] + (p.y + info['length'] / 2) / info['metre']) if not info['flip'] else (info['c0'] + info['mw'] - 1 - (p.y + info['length'] / 2) / info['metre'])
+    row = info['r0'] + (info['mh'] - 1) - p.z / info['metre']
+    return (col + 0.5) / info['w'], 1.0 - (row + 0.5) / info['h']
+
+
+def _picture_material(info):
+    path = bpy.path.abspath(info["path"])
+    name = "GLA_Picture_" + __import__("os").path.basename(path)
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    bsdf = next(n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(path, check_existing=True)
+    tex.image.pack()
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.55
+    return mat
+
+
 def build_design(context, skel, colour=None, location=None):
     """Generates (or regenerates) the model of a skeleton -> its root empty."""
     stations, sockets = read_skeleton(skel)
@@ -622,26 +660,33 @@ def build_design(context, skel, colour=None, location=None):
             bpy.data.objects.remove(obj)
             if mesh is not None and mesh.users == 0:
                 bpy.data.meshes.remove(mesh)
-    parts = design_parts(stations, sockets, colour)
+    picture = _picture_data(skel)
+    parts = design_parts(stations, sockets, colour, glass_bands=picture is None)
     root = bpy.data.objects.new(skel.name + " Model", None)
     root["gla_design_model"] = skel.name
     context.scene.collection.objects.link(root)
     made, pivots = {None: root}, {None: Vector()}
     material = _vertex_colour_material("GLA_Design")
     for name, (parent, pivot, verts, faces, colours, smooth) in parts.items():
+        textured = picture is not None and (name.split(".")[0] == "Body" or name.startswith(("Door_", "Wheel_")))
         bm = bmesh.new()
         bverts = [bm.verts.new(v) for v in verts]
         layer = bm.loops.layers.color.new("Col")
+        uvs = bm.loops.layers.uv.new("UVMap") if textured else None
         for face, tint in zip(faces, colours):
             f = bm.faces.new([bverts[i] for i in face])
             f.smooth = smooth
             for loop in f.loops:
                 loop[layer] = (*tint, 1.0)
+        if textured:
+            for f in bm.faces:
+                for loop in f.loops:
+                    loop[uvs].uv = picture_uv(picture, pivot + loop.vert.co)
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         bm.free()
         _set_active_colour(mesh)
-        mesh.materials.append(material)
+        mesh.materials.append(_picture_material(picture) if textured else material)
         obj = bpy.data.objects.new(name, mesh)
         obj["gla_part"] = name
         context.scene.collection.objects.link(obj)
@@ -908,6 +953,7 @@ class OBJECT_OT_GLASkeletonGenerate(bpy.types.Operator):
         if root is None:
             self.report({'ERROR'}, "Select a skeleton first (or one of its boxes and points)")
             return {'CANCELLED'}
+        root["gla_use_picture"] = bool(context.scene.gla_skel_texture)
         model = build_design(context, root, tuple(context.scene.gla_skel_colour))
         if model is None:
             self.report({'ERROR'}, "The skeleton needs at least two stations")
@@ -928,7 +974,7 @@ def skeleton_to_dict(root):
                             'mirror': bool(obj.get("gla_mirror", True)),
                             'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge", "gla_chord", "gla_sweep", "gla_dihedral", "gla_height") if k in obj}})
     return {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(root.get("gla_colour", (0.55, 0.05, 0.04))),
-            'stations': stations, 'sockets': sockets}
+            'stations': stations, 'sockets': sockets, 'picture': root.get("gla_picture")}
 
 
 def skeleton_from_dict(context, data, location=(0, 0, 0)):
@@ -939,6 +985,8 @@ def skeleton_from_dict(context, data, location=(0, 0, 0)):
     root.empty_display_size = 0.5
     root["gla_skel"] = "FILE"
     root["gla_colour"] = list(data.get('colour', (0.55, 0.05, 0.04)))
+    if data.get('picture'):
+        root["gla_picture"] = data['picture']
     context.scene.collection.objects.link(root)
     root.location = location
     for st in data['stations']:
@@ -1031,6 +1079,8 @@ def skeleton_from_image(context, path, length=4.5, width=1.8, count=12, flip=Fal
     root.empty_display_size = 0.5
     root["gla_skel"] = "PICTURE"
     root["gla_colour"] = [float(c) for c in colour]
+    root["gla_picture"] = json.dumps({'path': path, 'c0': int(c0), 'r0': int(r0), 'mw': int(mw), 'mh': int(mh), 'w': int(w), 'h': int(h),
+                                      'metre': float(metre), 'length': float(length), 'flip': bool(flip)})
     context.scene.collection.objects.link(root)
     root.location = location
     for y, zc, hw, hh in stations:
@@ -1210,6 +1260,7 @@ def _draw_designer(layout, scene):
     col.prop(scene, "gla_skel_width")
     col.prop(scene, "gla_skel_count")
     col.prop(scene, "gla_skel_flip")
+    col.prop(scene, "gla_skel_texture")
     col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
     row = col.row(align=True)
     row.operator("object.gla_skel_load", icon='FILE_FOLDER')
@@ -1243,7 +1294,8 @@ DESIGNER_PROPS = {
     "gla_skel_socket": lambda: EnumProperty(name="Socket", items=SOCKET_ITEMS, default='WHEEL'),
     "gla_skel_length": lambda: FloatProperty(name="Length (m)", default=4.5, min=0.5, max=60.0),
     "gla_skel_width": lambda: FloatProperty(name="Width (m)", default=1.8, min=0.2, max=8.0),
-    "gla_skel_count": lambda: IntProperty(name="Stations", default=12, min=3, max=40),
+    "gla_skel_count": lambda: IntProperty(name="Stations", default=24, min=3, max=40),
+    "gla_skel_texture": lambda: BoolProperty(name="Picture as the surface", description="Project the picture onto the model, so it looks like it", default=True),
     "gla_skel_flip": lambda: BoolProperty(name="Front on the right", default=False),
     "gla_chain_recipe": lambda: EnumProperty(name="Chain", items=CHAIN_ITEMS, default='TRAIN'),
     "gla_chain_count": lambda: IntProperty(name="Units behind", default=3, min=1, max=12),
