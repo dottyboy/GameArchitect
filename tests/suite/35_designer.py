@@ -100,9 +100,122 @@ check("Designer walker: four legs, each a thigh and a shin on its knee, with the
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 
+# levitators, chimneys, thrusters, and random mixed-up vehicles
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'FRANKEN'))
+_names = [o.name for o in bpy.data.objects if o.get("gla_part")]
+check("Designer franken: tracks, a wheel, levitators, a fan, a chimney and thrusters on one body",
+      all(any(n.startswith(k) for n in _names) for k in ("Track_", "Wheel_", "Hover_", "Propeller_", "Chimney_", "Thruster_")), str(sorted(_names)))
+_hv = [o for o in bpy.data.objects if o.name.startswith("Hover_")]
+check("Designer levitators float above the ground, on a strut", len(_hv) == 2 and all(_world_low(o) > 0.05 for o in _hv), str([round(_world_low(o), 3) for o in _hv]))
+_th = bpy.data.objects["Thruster_L1"]
+check("Designer thruster: the nozzle points backwards", max(v.co.y for v in _th.data.vertices) > 0.4 and min(v.co.y for v in _th.data.vertices) > -0.01)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+_ok, _below = True, []
+for _style in ('ANY', 'FUTURE', 'STEAMPUNK'):
+    for _seed in range(12):
+        _sk = addon.random_skeleton(bpy.context, _seed, _style)
+        _m = addon.build_design(bpy.context, _sk, tuple(_sk["gla_colour"]))
+        _bm = _bm_mod.new()
+        _bm.from_mesh(bpy.data.objects["Body"].data)
+        _good = sum(1 for e in _bm.edges if len(e.link_faces) != 2) == 0 and _bm.calc_volume(signed=True) > 0.2
+        _bm.free()
+        _low_all = min(_world_low(o) for o in bpy.data.objects if o.type == 'MESH')
+        if not _good or _low_all < -0.03:
+            _ok = False
+            _below.append((_style, _seed, round(_low_all, 3), _good))
+        for _o in list(bpy.data.objects):
+            bpy.data.objects.remove(_o, do_unlink=True)
+check("Random franken vehicles (36): closed body and nothing below the ground", _ok, str(_below[:5]))
+_va = addon.random_skeleton(bpy.context, 5, 'ANY')
+_vb = addon.random_skeleton(bpy.context, 5, 'ANY')
+_vc = addon.random_skeleton(bpy.context, 6, 'ANY')
+_key = lambda r: str(sorted((s['kind'], tuple(round(c, 4) for c in s['pos'])) for s in addon.read_skeleton(r)[1]))
+check("Random franken: the same seed gives the same vehicle, another seed another", _key(_va) == _key(_vb) and _key(_va) != _key(_vc))
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.cursor.location = (0, 0, 0)
+scene.gla_skel_seed = 3
+bpy.ops.object.gla_skel_random()
+check("Random franken operator builds the model and moves on to the next seed", bpy.context.view_layer.objects.active.get("gla_design_model") and scene.gla_skel_seed == 4)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
+# save and load a skeleton
+import json as _json
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+_sk = addon.new_skeleton(bpy.context, 'RAILCAR')
+_sk.children[0].scale.x = 1.7
+_file = os.path.join(tempfile.mkdtemp(), "skeleton.json")
+bpy.context.view_layer.objects.active = _sk
+bpy.ops.object.gla_skel_save(filepath=_file)
+_data = _json.load(open(_file))
+check("Skeleton save: a JSON file with stations and sockets", _data["format"] == "game_architect_skeleton" and len(_data["stations"]) == 5 and len(_data["sockets"]) == 6)
+scene.cursor.location = (20, 0, 0)
+bpy.ops.object.gla_skel_load(filepath=_file)
+_sk2 = bpy.context.view_layer.objects.active
+_a, _b = addon.read_skeleton(_sk), addon.read_skeleton(_sk2)
+_ka = lambda r: ([sorted((round(v, 4) if isinstance(v, float) else v) for k, v in s.items() if k != 'pos') for s in r[0]],
+                 sorted((s['kind'], tuple(round(c, 4) for c in s['pos']), round(s['size'], 4), round(s['length'], 4), round(s['gauge'], 4)) for s in r[1]))
+check("Skeleton load: the same stations and sockets come back, at the cursor", _ka(_a) == _ka(_b) and abs(_sk2.location.x - 20) < 1e-6 and sorted(c["gla_station"] for c in _sk2.children if c.get("gla_station") is not None))
+_bad = os.path.join(tempfile.mkdtemp(), "bad.json")
+open(_bad, "w").write('{"format": "something else"}')
+try:
+    bpy.ops.object.gla_skel_load(filepath=_bad)
+    _refused = False
+except RuntimeError as _exc:
+    _refused = "not a Game Architect skeleton" in str(_exc)
+check("Skeleton load: a wrong file is refused with an error", _refused)
+
+# a skeleton from a side view picture: a drawn car (body, cabin, two wheels) on white
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+import numpy as _np
+_W, _H = 400, 200
+_px = _np.ones((_H, _W, 4), dtype=_np.float32)
+_yy, _xx = _np.mgrid[0:_H, 0:_W]                                     # y = 0 is the bottom row in Blender images
+_car = ((_xx > 20) & (_xx < 380) & (_yy > 60) & (_yy < 100)) | ((_xx > 120) & (_xx < 270) & (_yy >= 100) & (_yy < 140))
+for _cx in (90, 310):
+    _car |= (_xx - _cx) ** 2 + (_yy - 52) ** 2 < 32 ** 2
+_px[_car, :3] = (0.7, 0.1, 0.1)
+_img = bpy.data.images.new("car_side", _W, _H, alpha=True)
+_img.pixels.foreach_set(_px.reshape(-1))
+_img.filepath_raw = os.path.join(tempfile.mkdtemp(), "car.png")
+_img.file_format = 'PNG'
+_img.save()
+_path = _img.filepath_raw
+bpy.data.images.remove(_img)
+_pic = addon.skeleton_from_image(bpy.context, _path, length=4.0, width=1.8, count=12)
+_st, _so = addon.read_skeleton(_pic)
+_wheels = [s for s in _so if s['kind'] == 'WHEEL']
+_top = max(s['zc'] + s['hh'] for s in _st)
+check("Skeleton from picture: stations span the car, as long as asked, with its cabin higher than its bonnet",
+      len(_st) == 12 and abs(_st[-1]['y'] - _st[0]['y'] - 4.0) < 0.01 and 1.0 < _top < 1.4 and _st[6]['zc'] + _st[6]['hh'] > _st[1]['zc'] + _st[1]['hh'] + 0.2,
+      "top %.2f" % _top)
+check("Skeleton from picture: both wheels found (as one mirrored socket each), standing on the ground",
+      len(_wheels) == 2 and all(abs(w['pos'].z - w['size']) < 1e-6 for w in _wheels) and min(w['pos'].y for w in _wheels) < -1.0, str([(round(w['pos'].y, 2), round(w['size'], 2)) for w in _wheels]))
+check("Skeleton from picture: the car's own colour is the paint", abs(_pic["gla_colour"][0] - 0.7) < 0.02)
+_model = addon.build_design(bpy.context, _pic)
+check("Skeleton from picture: Generate gives a car with four wheels on the ground",
+      len([o for o in bpy.data.objects if o.name.startswith("Wheel_")]) == 4 and all(abs(_world_low(o)) < 1e-2 for o in bpy.data.objects if o.name.startswith("Wheel_")))
+_blank = bpy.data.images.new("blank", 64, 64, alpha=True)
+_blank.pixels.foreach_set(_np.ones(64 * 64 * 4, dtype=_np.float32))
+_blank.filepath_raw = os.path.join(tempfile.mkdtemp(), "blank.png")
+_blank.file_format = 'PNG'
+_blank.save()
+_bp = _blank.filepath_raw
+bpy.data.images.remove(_blank)
+check("Skeleton from picture: a picture with nothing in it gives no skeleton", addon.skeleton_from_image(bpy.context, _bp, 4.0, 1.8, 12) is None)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 # the operators
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
+scene.cursor.location = (0, 0, 0)
 scene.gla_skel_preset = 'BUS'
 bpy.ops.object.gla_skel_new()
 _sk = bpy.context.view_layer.objects.active

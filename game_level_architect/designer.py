@@ -7,11 +7,13 @@ and height (the scale of the box) and its roundness decide one cross-section. Th
 Everything is coloured with vertex colours, so the result exports to glTF as it is.
 """
 
+import json
 import math
+import random
 
 import bmesh
 import bpy
-from bpy.props import EnumProperty, FloatVectorProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 from mathutils import Vector
 
 from .nature import _select, _set_active_colour, _vertex_colour_material
@@ -23,16 +25,24 @@ SOCKET_ITEMS = (('WHEEL', "Wheel", "A wheel; its size is the radius"), ('DOOR', 
                 ('TRACK', "Track", "A caterpillar track beside the body; size is the sprocket radius, gla_length its length"),
                 ('SKI', "Ski", "A ski on a strut; size is half its length; its foot is the point"),
                 ('BOGIE', "Rail bogie", "Four rail wheels on a frame; size is the wheel radius, gla_gauge the track gauge"),
-                ('LEG', "Leg", "A two-jointed leg; size is its length, the hip is the point"))
+                ('LEG', "Leg", "A two-jointed leg; size is its length, the hip is the point"),
+                ('HOVER', "Levitator", "A hover pad on a strut; size is its radius, the point is the middle of the pad"),
+                ('CHIMNEY', "Chimney", "A smokestack; size is its radius, the point is its foot"),
+                ('THRUSTER', "Thruster", "A rocket nozzle pointing backwards; size is its radius"))
 PRESET_ITEMS = (('SPORTS', "Sports car", "Low fastback with wide rear wings"), ('SEDAN', "Sedan", "Four doors and a boot"),
                 ('BUS', "Bus", "A long tall box with a rounded nose"), ('AIRBOAT', "Airboat", "A flat hull with a fan at the stern"),
                 ('TRACKED', "Tracked", "A boxy hull on two caterpillar tracks"), ('SNOW', "Snow sled", "Skis in front, a track behind"),
-                ('RAILCAR', "Rail car", "A long car on two bogies with couplings"), ('WALKER', "Walker", "A body on four jointed legs"))
+                ('RAILCAR', "Rail car", "A long car on two bogies with couplings"), ('WALKER', "Walker", "A body on four jointed legs"),
+                ('FUTURE', "Hover wedge", "A flat wedge on levitators with thrusters"), ('STEAMPUNK', "Steam wagon", "A boiler body, big wheels, chimneys and a fan"),
+                ('FRANKEN', "Franken", "Tracks, wheels, levitators, a fan, a chimney and thrusters on one body"))
 RING = 40
 _GLASS = (0.04, 0.08, 0.12)
 _TYRE = (0.03, 0.03, 0.035)
 _STEEL = (0.18, 0.18, 0.2)
-_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5}
+_GLOW = (0.2, 0.9, 1.0)
+_BRASS = (0.45, 0.28, 0.09)
+_FIRE = (1.0, 0.45, 0.1)
+_SIZES = {'WHEEL': 0.35, 'DOOR': 0.9, 'LIGHT': 0.1, 'PROPELLER': 0.7, 'COUPLING': 0.15, 'TRACK': 0.5, 'SKI': 0.8, 'BOGIE': 0.45, 'LEG': 1.5, 'HOVER': 0.4, 'CHIMNEY': 0.25, 'THRUSTER': 0.25}
 
 # (y, zc, half width, half height, roundness) per station; sockets (kind, x, y, z, size)
 _PRESETS = {
@@ -59,6 +69,14 @@ _PRESETS = {
                  (7.0, 2.3, 1.1, 1.1, 5.0)],
                 [('BOGIE', 0.0, -4.8, 0.45, 0.45), ('BOGIE', 0.0, 4.8, 0.45, 0.45), ('COUPLING', 0.0, -7.3, 1.0, 0.2),
                  ('COUPLING', 0.0, 7.3, 1.0, 0.2), ('DOOR', 1.4, -5.0, 1.9, 1.1), ('LIGHT', 0.6, -6.95, 1.4, 0.15)]),
+    'FUTURE': ([(-3.2, 0.5, 0.6, 0.14, 2.6), (-1.5, 0.55, 1.0, 0.2, 3.0), (1.0, 0.6, 1.1, 0.25, 3.0), (3.0, 0.6, 0.9, 0.22, 2.6)],
+               [('HOVER', 0.8, -1.9, 0.3, 0.45), ('HOVER', 0.8, 1.9, 0.3, 0.45), ('THRUSTER', 0.5, 3.0, 0.6, 0.22), ('LIGHT', 0.3, -3.1, 0.5, 0.07)]),
+    'STEAMPUNK': ([(-2.2, 1.4, 0.8, 0.7, 2.2), (-1.2, 1.5, 1.0, 0.9, 2.2), (1.0, 1.5, 1.0, 0.9, 2.2), (2.2, 1.3, 0.8, 0.7, 2.2)],
+                  [('WHEEL', 1.1, 1.2, 1.0, 1.0), ('WHEEL', 1.0, -1.5, 0.6, 0.6), ('CHIMNEY', 0.0, -1.4, 2.25, 0.28),
+                   ('CHIMNEY', 0.0, -0.5, 2.3, 0.2), ('PROPELLER', 0.0, 2.6, 1.7, 0.9), ('DOOR', 1.0, 0.0, 1.5, 0.8), ('LIGHT', 0.4, -2.15, 1.3, 0.14)]),
+    'FRANKEN': ([(-3.0, 0.7, 0.8, 0.35, 3.0), (-1.8, 0.9, 1.2, 0.5, 4.0), (0.0, 1.2, 1.3, 0.7, 5.0), (1.8, 1.0, 1.2, 0.55, 4.0), (3.0, 0.8, 0.8, 0.4, 3.0)],
+                [('TRACK', 1.75, -1.0, 0.5, 0.5, {'gla_length': 2.4}), ('WHEEL', 1.5, 1.8, 0.6, 0.6), ('HOVER', 0.8, 0.2, 0.45, 0.3),
+                 ('PROPELLER', 0.0, 3.3, 1.2, 0.8), ('CHIMNEY', 0.0, 0.8, 1.9, 0.2), ('THRUSTER', 0.5, 3.1, 0.8, 0.2), ('LIGHT', 0.5, -2.95, 0.75, 0.1)]),
     'WALKER': ([(-1.6, 2.3, 0.6, 0.4, 2.5), (-0.8, 2.3, 1.0, 0.6, 3.0), (0.8, 2.3, 1.0, 0.6, 3.0), (1.6, 2.3, 0.6, 0.4, 2.5)],
                [('LEG', 1.0, -0.8, 2.0, 2.0), ('LEG', 1.0, 0.8, 2.0, 2.0), ('LIGHT', 0.35, -1.55, 2.4, 0.12)]),
 }
@@ -172,6 +190,25 @@ def _ellipsoid(rx, ry, rz, seg=10, rings=6):
     last = 2 + (rings - 2) * seg
     faces += [(1, last + k, last + (k + 1) % seg) for k in range(seg)]
     return verts, _orient(verts, faces)
+
+
+def _cyl_z(r0, r1, z0, z1, sides=16):
+    """A frustum standing on z0 (radius r0) up to z1 (radius r1), closed."""
+    verts = [Vector((r * math.cos(2 * math.pi * k / sides), r * math.sin(2 * math.pi * k / sides), z)) for r, z in ((r0, z0), (r1, z1)) for k in range(sides)]
+    verts += [Vector((0, 0, z0)), Vector((0, 0, z1))]
+    faces = [(k, (k + 1) % sides, sides + (k + 1) % sides, sides + k) for k in range(sides)]
+    faces += [(2 * sides, (k + 1) % sides, k) for k in range(sides)] + [(2 * sides + 1, sides + k, sides + (k + 1) % sides) for k in range(sides)]
+    return verts, _orient(verts, faces)
+
+
+def _coloured(*pairs):
+    """Merge ((verts, faces), colour) pairs into verts, faces, face colours."""
+    verts, faces, colours = [], [], []
+    for (v, f), colour in pairs:
+        faces += [tuple(i + len(verts) for i in face) for face in f]
+        colours += [colour] * len(f)
+        verts += v
+    return verts, faces, colours
 
 
 def _limb(p0, p1, w0, w1):
@@ -380,6 +417,20 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04)):
             add(name, pos, _limb((0, 0, 0), (0, -d, -v), w * 1.2, w), _STEEL)
             shin = _merge(_limb((0, 0, 0), (0, d, -v + 0.15 * w), w, w * 0.8), _box(-w * 0.9, w * 0.9, d - 1.6 * w, d + 0.9 * w, -v, -v + 0.3 * w))
             add_child(name + "_Shin", name, pos + Vector((0, -d, -v)), shin, _STEEL)
+        elif kind == 'HOVER':
+            sec = section(st, pos.y)
+            dx = math.copysign(min(abs(pos.x), sec['hw'] * 0.5), pos.x) - pos.x if side else 0.0
+            strut = _limb((0, 0, size * 0.12), (dx, 0, sec['zc'] - sec['hh'] + 0.1 - pos.z), 0.08, 0.08)
+            parts[name] = ("Body", Vector(pos), *_coloured((_cyl_z(size, size * 0.9, -size * 0.12, size * 0.12), _STEEL),
+                                                           (_cyl_z(size * 0.7, size * 0.7, -size * 0.14, -size * 0.12), _GLOW), (strut, _STEEL)), False)
+        elif kind == 'CHIMNEY':
+            parts[name] = ("Body", Vector(pos), *_coloured((_cyl_z(size, size * 0.8, 0, size * 5), _BRASS),
+                                                           (_cyl_z(size * 1.3, size * 1.3, size * 4.7, size * 5.2), _BRASS)), False)
+        elif kind == 'THRUSTER':
+            nozzle = _cyl_z(size * 0.55, size, 0, size * 2.2, 14)
+            glow = _cyl_z(size * 0.8, size * 0.8, size * 2.2, size * 2.25, 14)
+            v, f, c = _coloured((nozzle, _STEEL), (glow, _FIRE))
+            parts[name] = ("Body", Vector(pos), [Vector((p.x, p.z, -p.y)) for p in v], f, c, False)
         elif kind == 'COUPLING':
             add(name, pos, _box(-size * 0.3, size * 0.3, -size, size, -size * 0.3, size * 0.3), _STEEL)
     return parts
@@ -450,10 +501,13 @@ def _add_station(context, root, y, x, zc, hw, hh, n):
 def _add_socket(context, root, kind, pos, size, mirror=True, extra=None):
     obj = bpy.data.objects.new(kind.title(), None)
     obj.empty_display_type = {'WHEEL': 'CIRCLE', 'DOOR': 'ARROWS', 'LIGHT': 'SPHERE', 'PROPELLER': 'CIRCLE', 'COUPLING': 'PLAIN_AXES',
-                                'TRACK': 'CUBE', 'SKI': 'SINGLE_ARROW', 'BOGIE': 'CUBE', 'LEG': 'CONE'}[kind]
+                                'TRACK': 'CUBE', 'SKI': 'SINGLE_ARROW', 'BOGIE': 'CUBE', 'LEG': 'CONE', 'HOVER': 'CIRCLE',
+                                'CHIMNEY': 'SINGLE_ARROW', 'THRUSTER': 'CONE'}[kind]
     obj.empty_display_size = size
     if kind == 'WHEEL':
         obj.rotation_euler = (0, math.pi / 2, 0)
+    elif kind == 'THRUSTER':
+        obj.rotation_euler = (-math.pi / 2, 0, 0)
     elif kind == 'PROPELLER':
         obj.rotation_euler = (math.pi / 2, 0, 0)
         obj["gla_blades"] = 3
@@ -557,11 +611,304 @@ class OBJECT_OT_GLASkeletonGenerate(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ------------------------------------------------------------------------------------------ save, load, from a picture
+
+def skeleton_to_dict(root):
+    stations, sockets = [], []
+    for obj in root.children:
+        if obj.get("gla_station") is not None:
+            stations.append({'location': list(obj.location), 'scale': list(obj.scale), 'round': float(obj.get("gla_round", 3.0))})
+        elif obj.get("gla_socket"):
+            sockets.append({'kind': obj["gla_socket"], 'location': list(obj.location), 'size': obj.empty_display_size,
+                            'mirror': bool(obj.get("gla_mirror", True)),
+                            'extra': {k: obj[k] for k in ("gla_blades", "gla_length", "gla_gauge") if k in obj}})
+    return {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(root.get("gla_colour", (0.55, 0.05, 0.04))),
+            'stations': stations, 'sockets': sockets}
+
+
+def skeleton_from_dict(context, data, location=(0, 0, 0)):
+    if data.get('format') != 'game_architect_skeleton':
+        raise ValueError("not a Game Architect skeleton file")
+    root = bpy.data.objects.new("Skeleton", None)
+    root.empty_display_type = 'PLAIN_AXES'
+    root.empty_display_size = 0.5
+    root["gla_skel"] = "FILE"
+    root["gla_colour"] = list(data.get('colour', (0.55, 0.05, 0.04)))
+    context.scene.collection.objects.link(root)
+    root.location = location
+    for st in data['stations']:
+        obj = _add_station(context, root, st['location'][1], st['location'][0], st['location'][2], st['scale'][0], st['scale'][2], st['round'])
+        obj.scale = st['scale']
+    for so in data['sockets']:
+        _add_socket(context, root, so['kind'], so['location'], so['size'], so.get('mirror', True), so.get('extra'))
+    context.view_layer.update()
+    return root
+
+
+def skeleton_from_image(context, path, length=4.5, width=1.8, count=12, flip=False, location=(0, 0, 0)):
+    """A skeleton from a side view: the silhouette gives the stations, dark round feet at the bottom give the wheels.
+    The picture needs a plain background (or transparency). The front is on the left unless `flip`."""
+    import numpy as np
+    img = bpy.data.images.load(path, check_existing=False)
+    try:
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+    finally:
+        bpy.data.images.remove(img)
+    px = px.reshape(h, w, 4)[::-1]                                   # row 0 at the top now
+    rgb, alpha = px[..., :3], px[..., 3]
+    if alpha.min() < 0.9:
+        mask = alpha > 0.5
+    else:
+        strip = max(2, int(0.02 * w))                                 # the background, row by row, from the left and right edges
+        left = np.median(rgb[:, :strip], axis=1)
+        right = np.median(rgb[:, w - strip:], axis=1)
+        t = np.linspace(0.0, 1.0, w)[None, :, None]
+        reference = left[:, None, :] * (1 - t) + right[:, None, :] * t
+        mask = np.abs(rgb - reference).max(axis=2) > 0.2
+        k = max(3, int(0.02 * h))                                     # thin horizontal lines (a ground shadow) are not the vehicle
+        run = np.cumsum(np.vstack([np.zeros((1, w)), mask]), axis=0)
+        full = (run[k:] - run[:-k]) == k                             # every window of k rows that is all vehicle
+        opened = np.zeros_like(mask)
+        for i in range(k):
+            opened[i:i + full.shape[0]] |= full
+        mask = mask & opened
+    rows, cols = np.where(mask)
+    if len(rows) < 100:
+        return None
+    # drop specks: keep the columns and rows that hold a real share of the silhouette
+    col_n, row_n = mask.sum(axis=0), mask.sum(axis=1)
+    c_ok = np.where(col_n >= max(2, 0.01 * h))[0]
+    r_ok = np.where(row_n >= max(2, 0.01 * w))[0]
+    c0, c1, r0, r1 = c_ok.min(), c_ok.max(), r_ok.min(), r_ok.max()
+    mask = mask[r0:r1 + 1, c0:c1 + 1]
+    rgb = rgb[r0:r1 + 1, c0:c1 + 1]
+    mh, mw = mask.shape
+    metre = length / mw
+    tops = np.array([np.argmax(mask[:, x]) if mask[:, x].any() else mh for x in range(mw)], dtype=float)
+    bots = np.array([mh - 1 - np.argmax(mask[::-1, x]) if mask[:, x].any() else 0 for x in range(mw)], dtype=float)
+    up = (mh - 1 - bots) * metre                                     # height of the lowest point above the ground
+    clearance = float(np.percentile(up, 60))
+    ground = np.maximum(up, clearance)
+    if flip:
+        tops, ground, up = tops[::-1], ground[::-1], up[::-1]
+    roof = (mh - 1 - tops) * metre
+    count = max(3, min(40, count))
+    stations = []
+    hh_max = max(1e-3, max((roof[i] - ground[i]) / 2 for i in range(mw)))
+    for k in range(count):
+        a = int(round((mw - 1) * k / (count - 1)))
+        lo, hi = max(0, a - mw // (count * 4)), min(mw, a + mw // (count * 4) + 1)
+        top, bottom = float(roof[lo:hi].mean()), float(ground[lo:hi].mean())
+        hh = max(0.03, (top - bottom) / 2)
+        stations.append((-length / 2 + length * k / (count - 1), (top + bottom) / 2, width / 2 * (0.55 + 0.45 * min(1.0, hh / hh_max)), hh))
+    # wheels: runs of columns whose lowest point sits well below the body
+    wheels, x = [], 0
+    level = clearance * 0.6                                           # wheel columns reach well below the body
+    low = up < level if clearance > 0.01 * length else np.zeros(mw, dtype=bool)
+    while x < mw:
+        if low[x]:
+            e = x
+            while e + 1 < mw and low[e + 1]:
+                e += 1
+            if (e - x + 1) * metre > 0.04 * length:
+                h0 = max(0.02, level)                                   # the run is the chord of the wheel at this height
+                r = (((e - x + 1) * metre / 2) ** 2 + h0 * h0) / (2 * h0)
+                r = min(max(r, 0.1), 0.6 * (hh_max * 2 + clearance))
+                wheels.append((-length / 2 + (x + e) / 2 * metre, r))
+            x = e + 1
+        else:
+            x += 1
+    colour = np.median(rgb[mask], axis=0)
+    root = bpy.data.objects.new("Skeleton", None)
+    root.empty_display_type = 'PLAIN_AXES'
+    root.empty_display_size = 0.5
+    root["gla_skel"] = "PICTURE"
+    root["gla_colour"] = [float(c) for c in colour]
+    context.scene.collection.objects.link(root)
+    root.location = location
+    for y, zc, hw, hh in stations:
+        _add_station(context, root, y, 0.0, zc, hw, hh, 3.2)
+    for y, r in wheels[:6]:
+        _add_socket(context, root, 'WHEEL', (width / 2 * 0.95, y if not flip else -y, r), r)
+    context.view_layer.update()
+    return root
+
+
+STYLE_ITEMS = (('ANY', "Anything", "Any mix"), ('FUTURE', "Futuristic", "Levitators, thrusters, a smooth wedge"),
+               ('STEAMPUNK', "Steampunk", "Boiler body, big wheels, chimneys, a fan"))
+
+
+def random_skeleton(context, seed, style='ANY', location=(0, 0, 0)):
+    """A mixed-up vehicle: a random body with random running gear (wheels, tracks, levitators, legs, skis) and extras."""
+    rng = random.Random(seed * 7919 + len(style))
+    length = rng.uniform(3.5, 9.0) * (1.0 if style != 'STEAMPUNK' else 0.8)
+    bottom = rng.uniform(0.55, 0.95)
+    height = rng.uniform(0.7, 1.6) if style != 'FUTURE' else rng.uniform(0.3, 0.7)
+    width = rng.uniform(1.4, 2.6)
+    boxy = rng.uniform(2.2, 5.5) if style != 'STEAMPUNK' else 2.2
+    count = rng.randint(5, 7)
+    cab = rng.randint(1, count - 2)
+    stations = []
+    for k in range(count):
+        t = k / (count - 1)
+        f = max(0.0, 1.0 - abs(2 * t - 1) ** (2.2 if style == 'FUTURE' else 3.0))
+        hh = height / 2 * (0.4 + 0.6 * f) * (1.5 if k == cab and style != 'FUTURE' else 1.0)
+        stations.append((-length / 2 + length * t, bottom + hh, width / 2 * (0.5 + 0.5 * f), hh, boxy))
+    secs = _prepare([{'y': y, 'x': 0.0, 'zc': zc, 'hw': hw, 'hh': hh, 'n': n} for y, zc, hw, hh, n in stations])
+    gear = {'FUTURE': ['HOVER'], 'STEAMPUNK': ['WHEEL', 'WHEEL', 'TRACK']}.get(style, ['WHEEL', 'TRACK', 'HOVER', 'LEG', 'SKI'])
+    sockets = []
+    for kind in rng.sample(gear, min(len(gear), rng.randint(1, 2))) if style == 'ANY' else [rng.choice(gear)] + ([rng.choice(gear)] if style == 'STEAMPUNK' else []):
+        spots = rng.choice([[-0.3], [-0.3, 0.3], [-0.35, 0.0, 0.35]]) if kind != 'TRACK' else [rng.choice([-0.15, 0.0, 0.15])]
+        for f in spots:
+            y = length * f
+            sec = section(secs, y)
+            if kind == 'WHEEL':
+                r = bottom * rng.uniform(0.9, 1.4)
+                sockets.append(('WHEEL', sec['hw'] * 0.95, y, r, r))
+            elif kind == 'TRACK':
+                r = bottom * rng.uniform(0.8, 1.0)
+                sockets.append(('TRACK', sec['hw'] + r * 0.45, y, r, r, {'gla_length': length * rng.uniform(0.5, 0.75)}))
+            elif kind == 'HOVER':
+                sockets.append(('HOVER', sec['hw'] * 0.7, y, bottom * 0.55, min(0.5, width * 0.25)))
+            elif kind == 'LEG':
+                sockets.append(('LEG', sec['hw'] * 0.8, y, bottom + 0.5, bottom + 0.5))
+            else:
+                sockets.append(('SKI', sec['hw'] * 0.7, y, 0.0, 0.7))
+    top = max(zc + hh for _y, zc, _hw, hh, _n in stations)
+    if style in ('STEAMPUNK', 'ANY') and rng.random() < (0.9 if style == 'STEAMPUNK' else 0.4):
+        for _ in range(rng.randint(1, 2)):
+            y = length * rng.uniform(-0.35, 0.1)
+            sec = section(secs, y)
+            sockets.append(('CHIMNEY', 0.0, y, sec['zc'] + sec['hh'] * 0.95, rng.uniform(0.15, 0.3)))
+    if style == 'FUTURE' or (style == 'ANY' and rng.random() < 0.4):
+        sec = section(secs, length * 0.45)
+        sockets.append(('THRUSTER', sec['hw'] * 0.4, length * 0.5, sec['zc'], rng.uniform(0.15, 0.3)))
+    if style == 'STEAMPUNK' and rng.random() < 0.7 or style == 'ANY' and rng.random() < 0.3:
+        sockets.append(('PROPELLER', 0.0, length / 2 + 0.3, top * 0.8, rng.uniform(0.6, 1.1)))
+    sockets.append(('LIGHT', width * 0.2, -length / 2 + 0.05, bottom + height * 0.4, 0.08))
+    colour = {'STEAMPUNK': (0.4, 0.25, 0.1), 'FUTURE': (0.75, 0.8, 0.85)}.get(style) or tuple(rng.uniform(0.1, 0.8) for _ in range(3))
+    data = {'format': 'game_architect_skeleton', 'version': 1, 'colour': list(colour),
+            'stations': [{'location': [0.0, y, zc], 'scale': [hw, 0.03, hh], 'round': n} for y, zc, hw, hh, n in stations],
+            'sockets': [{'kind': k, 'location': [x, y, z], 'size': size, 'mirror': True, 'extra': (rest[0] if rest else {})}
+                        for k, x, y, z, size, *rest in sockets]}
+    for so in data['sockets']:
+        if so['kind'] == 'TRACK':
+            so['extra'] = dict(so['extra'])
+    root = skeleton_from_dict(context, data, location)
+    root["gla_skel"] = "RANDOM"
+    return root
+
+
+class OBJECT_OT_GLASkeletonRandom(bpy.types.Operator):
+    """Make a random mixed-up vehicle (and build it): tracks, wheels, levitators, legs, fans, chimneys"""
+    bl_idname = "object.gla_skel_random"
+    bl_label = "Random Franken Vehicle"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = context.scene
+        root = random_skeleton(context, s.gla_skel_seed, s.gla_skel_style, s.cursor.location.copy())
+        s.gla_skel_seed += 1
+        model = build_design(context, root, tuple(root["gla_colour"]))
+        _select(context, model)
+        return {'FINISHED'}
+
+
+class OBJECT_OT_GLASkeletonSave(bpy.types.Operator):
+    """Save the skeleton (stations and sockets) to a file, to use again or share"""
+    bl_idname = "object.gla_skel_save"
+    bl_label = "Save Skeleton"
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        if not self.filepath:
+            self.filepath = "skeleton.json"
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        root = find_skeleton(context)
+        if root is None:
+            self.report({'ERROR'}, "Select a skeleton first")
+            return {'CANCELLED'}
+        with open(bpy.path.abspath(self.filepath), "w") as f:
+            json.dump(skeleton_to_dict(root), f, indent=1)
+        return {'FINISHED'}
+
+
+class OBJECT_OT_GLASkeletonLoad(bpy.types.Operator):
+    """Load a saved skeleton at the 3D cursor"""
+    bl_idname = "object.gla_skel_load"
+    bl_label = "Load Skeleton"
+    bl_options = {'REGISTER', 'UNDO'}
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        try:
+            with open(bpy.path.abspath(self.filepath)) as f:
+                data = json.load(f)
+            root = skeleton_from_dict(context, data, context.scene.cursor.location.copy())
+        except (OSError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, "Cannot load the skeleton: %s" % exc)
+            return {'CANCELLED'}
+        _select(context, root)
+        return {'FINISHED'}
+
+
+class OBJECT_OT_GLASkeletonPicture(bpy.types.Operator):
+    """Make a skeleton from a side view of a vehicle: the silhouette gives the cross-sections, the round feet the wheels"""
+    bl_idname = "object.gla_skel_picture"
+    bl_label = "Skeleton from Picture"
+    bl_options = {'REGISTER', 'UNDO'}
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default="*.png;*.jpg;*.jpeg;*.webp;*.bmp", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        s = context.scene
+        try:
+            root = skeleton_from_image(context, bpy.path.abspath(self.filepath), s.gla_skel_length, s.gla_skel_width, s.gla_skel_count,
+                                       s.gla_skel_flip, s.cursor.location.copy())
+        except (RuntimeError, OSError) as exc:
+            self.report({'ERROR'}, "Cannot read the picture: %s" % exc)
+            return {'CANCELLED'}
+        if root is None:
+            self.report({'ERROR'}, "No silhouette found: use a side view on a plain background")
+            return {'CANCELLED'}
+        _select(context, root)
+        return {'FINISHED'}
+
+
 def _draw_designer(layout, scene):
     col = layout.column(align=True)
     col.label(text="1. A skeleton to start from")
     col.prop(scene, "gla_skel_preset", text="")
     col.operator("object.gla_skel_new", icon='EMPTY_AXIS')
+    row = col.row(align=True)
+    row.prop(scene, "gla_skel_style", text="")
+    row.prop(scene, "gla_skel_seed", text="")
+    col.operator("object.gla_skel_random", icon='FILE_REFRESH')
+    col = layout.column(align=True)
+    col.label(text="or from a side view picture")
+    col.prop(scene, "gla_skel_length")
+    col.prop(scene, "gla_skel_width")
+    col.prop(scene, "gla_skel_count")
+    col.prop(scene, "gla_skel_flip")
+    col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
+    row = col.row(align=True)
+    row.operator("object.gla_skel_load", icon='FILE_FOLDER')
+    row.operator("object.gla_skel_save", icon='FILE_TICK')
     col = layout.column(align=True)
     col.label(text="2. Shape it: scale and move the boxes")
     col.operator("object.gla_skel_station", icon='MESH_PLANE')
@@ -576,9 +923,15 @@ def _draw_designer(layout, scene):
     big.operator("object.gla_skel_generate", icon='AUTO')
 
 
-DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
+DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
 DESIGNER_PROPS = {
     "gla_skel_preset": lambda: EnumProperty(name="Start from", items=PRESET_ITEMS, default='SPORTS'),
     "gla_skel_socket": lambda: EnumProperty(name="Socket", items=SOCKET_ITEMS, default='WHEEL'),
+    "gla_skel_length": lambda: FloatProperty(name="Length (m)", default=4.5, min=0.5, max=60.0),
+    "gla_skel_width": lambda: FloatProperty(name="Width (m)", default=1.8, min=0.2, max=8.0),
+    "gla_skel_count": lambda: IntProperty(name="Stations", default=12, min=3, max=40),
+    "gla_skel_flip": lambda: BoolProperty(name="Front on the right", default=False),
+    "gla_skel_style": lambda: EnumProperty(name="Style", items=STYLE_ITEMS, default='ANY'),
+    "gla_skel_seed": lambda: IntProperty(name="Seed", default=1, min=0),
     "gla_skel_colour": lambda: FloatVectorProperty(name="Paint", subtype='COLOR', size=3, min=0, max=1, default=(0.55, 0.05, 0.04)),
 }
