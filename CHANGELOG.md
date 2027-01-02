@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.85.0 — eye colours, very long hair, softer eyebrows, long hair from behind
 
 - **Eye colour** for the human body: brown, hazel, green, blue, grey or dark, set with Generate or changed afterwards (each character has its own iris material).
 - **Very long** hair, down to the waist.
