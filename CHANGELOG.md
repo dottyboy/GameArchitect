@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Floor Unevenness** (Level, next to Floor Thickness): the Blueprint's floor rises in soft bumps up to the given height (0 to 0.3 m), smooth-shaded, only ever upwards so walls, doors and props stay in it, the same at the same place so tiles meet. At 0 (the default) the floor is exactly what it was.
+
+## Unreleased
+
 - **The Godot addon comes with every release** as `gla_import_godot.zip`: unzip it into a Godot project and `addons/gla_import` is there, with its README and the licence (`build_package.sh` makes it).
 
 ## 0.87.0 — Godot human demo

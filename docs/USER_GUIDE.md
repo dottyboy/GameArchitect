@@ -62,7 +62,7 @@ settings without regenerating the blueprint; regenerating Step 1 rebuilds the la
 object per floor, in a collection tree (Floor N > Rooms / Corridors). Run it directly on the Step 1 object; it reads the
 live Geometry Nodes modifier itself, so do not apply the modifier first (that drops the per-room materials).
 
-**Add Ceiling** closes every room's ceiling for first-person play; **Isometric Mode** hides it again for a dollhouse view.
+**Add Ceiling** closes every room's ceiling for first-person play; **Isometric Mode** hides it again for a dollhouse view. **Floor Unevenness (m)** lets the floor rise in soft bumps up to that height (a few centimetres already reads as a worn stone floor); it only ever rises, so walls, doors and props stay standing in it. 0 keeps the floor flat.
 
 ### Room shapes
 

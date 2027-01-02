@@ -235,6 +235,10 @@ def register():
         name="Floor Thickness", default=0.0, min=0.0, max=0.5, unit='LENGTH',
         description="0 = flat plane (merged by distance), otherwise a solid slab"
     )
+    bpy.types.Scene.wfc_floor_unevenness = FloatProperty(
+        name="Floor Unevenness", default=0.0, min=0.0, max=0.3, unit='LENGTH',
+        description="How high the floor rises in soft bumps (only upwards, so walls stay in it); 0 = flat"
+    )
     bpy.types.Scene.wfc_add_ceiling = BoolProperty(
         name="Add Ceiling", default=False,
         description="Add a ceiling slab above every walkable tile, so no room ever opens onto "
@@ -761,6 +765,7 @@ def unregister():
     del bpy.types.Scene.wfc_tile_size
     del bpy.types.Scene.wfc_level_height
     del bpy.types.Scene.wfc_floor_thickness
+    del bpy.types.Scene.wfc_floor_unevenness
     del bpy.types.Scene.wfc_add_ceiling
     del bpy.types.Scene.wfc_ceiling_thickness
     del bpy.types.Scene.wfc_style

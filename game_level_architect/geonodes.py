@@ -31,6 +31,7 @@ def create_geometry_nodes_modifier(
     tile_size=4.0, level_height=4.0, color_rooms_default=False, floor_thickness_default=0.0,
     add_ceiling_default=False, ceiling_thickness_default=0.1,
     floor_level_count=1, entrance_material_index=None, exit_material_index=None,
+    floor_unevenness_default=0.0,
 ):
     """materials[0 : floor_level_count] are corridor/structure slots, one
     per floor-level ramp position (and for rooms when the Color
@@ -98,6 +99,14 @@ def create_geometry_nodes_modifier(
     floor_thickness_socket.default_value = floor_thickness_default
     _set_prop(floor_thickness_socket, 'min_value', 0.0)
     _set_prop(floor_thickness_socket, 'max_value', 0.5)
+
+    # Floor Unevenness: how high the floor rises in soft bumps (0 = flat, the floor exactly as before)
+    unevenness_socket = node_group.interface.new_socket(
+        name="Floor Unevenness", in_out='INPUT', socket_type='NodeSocketFloat'
+    )
+    unevenness_socket.default_value = floor_unevenness_default
+    _set_prop(unevenness_socket, 'min_value', 0.0)
+    _set_prop(unevenness_socket, 'max_value', 0.3)
 
     # A zero-thickness floor cube degenerates into two coincident faces
     # (its top and bottom collapse onto the same plane) -- Merge Distance
@@ -239,6 +248,22 @@ def create_geometry_nodes_modifier(
     cube_floor = nodes.new(type="GeometryNodeMeshCube")
     cube_floor.location = (-500, 560)
     links.new(floor_size_combine.outputs['Vector'], cube_floor.inputs['Size'])
+    # an uneven floor needs points inside each tile to bend: a 6 x 6 grid on the cube's faces then, the plain
+    # 2 x 2 cube otherwise (so a flat floor stays exactly as light as it always was)
+    uneven_on = nodes.new(type="FunctionNodeCompare")
+    uneven_on.data_type = 'FLOAT'
+    uneven_on.operation = 'GREATER_THAN'
+    uneven_on.location = (-860, 620)
+    links.new(input_node.outputs['Floor Unevenness'], uneven_on.inputs['A'])
+    _set_input(uneven_on, 'B', 0.0)
+    floor_grid = nodes.new(type="GeometryNodeSwitch")
+    floor_grid.input_type = 'INT'
+    floor_grid.location = (-680, 620)
+    links.new(uneven_on.outputs['Result'], floor_grid.inputs[0])
+    floor_grid.inputs[1].default_value = 2
+    floor_grid.inputs[2].default_value = 6
+    links.new(floor_grid.outputs[0], cube_floor.inputs['Vertices X'])
+    links.new(floor_grid.outputs[0], cube_floor.inputs['Vertices Y'])
 
     floor_drop_math = nodes.new(type="ShaderNodeMath")
     _set_prop(floor_drop_math, 'operation', 'MULTIPLY')
@@ -436,9 +461,74 @@ def create_geometry_nodes_modifier(
     links.new(ceiling_realize_node.outputs['Geometry'], iso_switch.inputs[1])  # False -> untouched
     links.new(ceiling_delete_geom.outputs['Geometry'], iso_switch.inputs[2])   # True  -> culled
 
+    # Floor Unevenness: soft bumps from a noise of the position, only ever upwards (a wall's foot stays in the floor,
+    # never over a dip), the same at the same place (neighbouring tiles meet, top and bottom stay welded)
+    bump_pos = nodes.new(type="GeometryNodeInputPosition")
+    bump_pos.location = (620, 260)
+    bump_noise = nodes.new(type="ShaderNodeTexNoise")
+    bump_noise.location = (760, 260)
+    links.new(bump_pos.outputs['Position'], bump_noise.inputs['Vector'])
+    _set_input(bump_noise, 'Scale', 0.45)
+    _set_input(bump_noise, 'Detail', 3.0)
+    bump_shift = nodes.new(type="ShaderNodeMath")
+    _set_prop(bump_shift, 'operation', 'SUBTRACT')
+    bump_shift.location = (920, 260)
+    links.new(bump_noise.outputs['Fac'], bump_shift.inputs[0])
+    bump_shift.inputs[1].default_value = 0.42
+    bump_up = nodes.new(type="ShaderNodeMath")
+    _set_prop(bump_up, 'operation', 'MAXIMUM')
+    bump_up.location = (1040, 260)
+    links.new(bump_shift.outputs['Value'], bump_up.inputs[0])
+    bump_up.inputs[1].default_value = 0.0
+    bump_scale = nodes.new(type="ShaderNodeMath")
+    _set_prop(bump_scale, 'operation', 'MULTIPLY')
+    bump_scale.location = (1160, 260)
+    links.new(bump_up.outputs['Value'], bump_scale.inputs[0])
+    bump_scale.inputs[1].default_value = 1.0 / 0.3
+    bump_amount = nodes.new(type="ShaderNodeMath")
+    _set_prop(bump_amount, 'operation', 'MULTIPLY')
+    _set_prop(bump_amount, 'use_clamp', False)
+    bump_amount.location = (1280, 260)
+    links.new(bump_scale.outputs['Value'], bump_amount.inputs[0])
+    links.new(input_node.outputs['Floor Unevenness'], bump_amount.inputs[1])
+    bump_limit = nodes.new(type="ShaderNodeMath")
+    _set_prop(bump_limit, 'operation', 'MINIMUM')
+    bump_limit.location = (1400, 260)
+    links.new(bump_amount.outputs['Value'], bump_limit.inputs[0])
+    links.new(input_node.outputs['Floor Unevenness'], bump_limit.inputs[1])
+    bump_vector = nodes.new(type="ShaderNodeCombineXYZ")
+    bump_vector.location = (1520, 260)
+    links.new(bump_limit.outputs['Value'], bump_vector.inputs['Z'])
+    bump_set = nodes.new(type="GeometryNodeSetPosition")
+    bump_set.location = (760, 120)
+    links.new(realize_node.outputs['Geometry'], bump_set.inputs['Geometry'])
+    links.new(bump_vector.outputs['Vector'], bump_set.inputs['Offset'])
+
+    # a bumpy floor shades smooth on its top faces (flat shading shows every little facet); the slab's sides stay sharp
+    bump_normal = nodes.new(type="GeometryNodeInputNormal")
+    bump_normal.location = (760, 40)
+    bump_normal_z = nodes.new(type="ShaderNodeSeparateXYZ")
+    bump_normal_z.location = (880, 40)
+    links.new(bump_normal.outputs['Normal'], bump_normal_z.inputs['Vector'])
+    bump_is_top = nodes.new(type="FunctionNodeCompare")
+    bump_is_top.data_type = 'FLOAT'
+    bump_is_top.operation = 'GREATER_THAN'
+    bump_is_top.location = (1000, 40)
+    links.new(bump_normal_z.outputs['Z'], bump_is_top.inputs['A'])
+    _set_input(bump_is_top, 'B', 0.7)
+    bump_smooth_sel = nodes.new(type="FunctionNodeBooleanMath")
+    _set_prop(bump_smooth_sel, 'operation', 'AND')
+    bump_smooth_sel.location = (1120, 40)
+    links.new(bump_is_top.outputs['Result'], bump_smooth_sel.inputs[0])
+    links.new(uneven_on.outputs['Result'], bump_smooth_sel.inputs[1])
+    bump_smooth = nodes.new(type="GeometryNodeSetShadeSmooth")
+    bump_smooth.location = (900, 120)
+    links.new(bump_set.outputs['Geometry'], bump_smooth.inputs['Geometry'])
+    links.new(bump_smooth_sel.outputs['Boolean'], bump_smooth.inputs['Selection'])
+
     join_geo = nodes.new(type="GeometryNodeJoinGeometry")
     join_geo.location = (1100, -280)
-    links.new(realize_node.outputs['Geometry'], join_geo.inputs['Geometry'])
+    links.new(bump_smooth.outputs['Geometry'], join_geo.inputs['Geometry'])
     links.new(iso_switch.outputs[0], join_geo.inputs['Geometry'])
 
     # Snapshot room_id/logical_floor/level_z to FACE domain BEFORE the merge

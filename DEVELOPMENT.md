@@ -1235,7 +1235,9 @@ Roughly ordered by how directly they build on what already exists:
       already be moot: the existing run-merging optimization (Organic Irregularity off, no
       per-tile z_offset variation) already emits ONE box per merged run instead of one per tile,
       so that specific interior-seam duplication was never really separate geometry to remove.
-- [ ] **Organic Irregularity for floor tiles.** Currently only walls/stairs/ramps get jitter,
+- [x] **Organic Irregularity for floor tiles** — done 2027-01-02 as *Floor Unevenness* in the GN graph (geonodes.py):
+      the floor cube gets a 6 x 6 grid only when the input is > 0, a Set Position lifts it by a position noise (only
+      upwards, capped at the input), top faces shade smooth. Test part 40. Original note: Currently only walls/stairs/ramps get jitter,
       since floors are GN-driven and adding noise there means touching the GN graph — the exact
       category of "uncertain live-API behavior" this addon has deliberately avoided. Worth doing
       eventually, but budget for a real live-Blender testing pass, not a blind attempt.

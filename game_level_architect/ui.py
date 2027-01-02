@@ -480,6 +480,7 @@ class VIEW3D_PT_GameLevelArchitect(bpy.types.Panel):
             row.prop(scene, "wfc_tile_size", text="Tile (m)")
             row.prop(scene, "wfc_level_height", text="Floor (m)")
             col.prop(scene, "wfc_floor_thickness", text="Floor Thickness (m)")
+            col.prop(scene, "wfc_floor_unevenness", text="Floor Unevenness (m)")
             col.prop(scene, "wfc_add_ceiling", text="Add Ceiling")
             ceiling_row = col.column(align=True)
             ceiling_row.enabled = scene.wfc_add_ceiling

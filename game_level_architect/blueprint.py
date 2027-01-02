@@ -249,6 +249,7 @@ class OBJECT_OT_GenerateGameBlueprint(bpy.types.Operator):
             add_ceiling_default=scene.wfc_add_ceiling, ceiling_thickness_default=scene.wfc_ceiling_thickness,
             floor_level_count=floor_level_count,
             entrance_material_index=entrance_material_index, exit_material_index=exit_material_index,
+            floor_unevenness_default=scene.wfc_floor_unevenness,
         )
 
         # Round rooms get a real merged n-gon floor disc, drawn as a
