@@ -78,6 +78,7 @@ _MODULES = (
     "export",
     "animations",
     "model_textures",
+    "human_springs",
     "human_body",
     "human_hair",
     "human_clothes",

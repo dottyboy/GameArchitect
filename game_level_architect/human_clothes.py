@@ -16,6 +16,7 @@ import bpy
 from mathutils import Vector
 
 from .human_hair import _Skin, _boundary_loop, cut_along
+from .human_springs import chain_weights, make_chains, remove_chains
 
 TOP_ITEMS = (('NONE', "No top", ""), ('TSHIRT', "T-shirt", "Short sleeves"), ('SHIRT', "Shirt", "Long sleeves"),
              ('COAT', "Coat", "Long sleeves, a high collar and tails to the knees"))
@@ -269,6 +270,28 @@ def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None, tucked=
             a, b = columns[i], columns[(i + 1) % len(columns)]
             for k in range(rows):
                 out.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+        if rig.get("gla_springs") and len(columns) >= 4:
+            # spring-bone chains down the cloth: the falling part hangs on them instead of the legs
+            prefix = "cloth_" + kind.lower()
+            count = 12 if kind == 'SKIRT' else 10
+            picks = [columns[round(i * len(columns) / count) % len(columns)] for i in range(count)]
+            def hang_from(top):
+                # the front and the sides hang from the thigh of their side (so they follow the legs even where no
+                # spring runs), the back from the hips
+                if top.y - centre_y < 0.03 and abs(top.x) > 0.02:
+                    return "mixamorig:LeftUpLeg" if top.x > 0 else "mixamorig:RightUpLeg"
+                return "mixamorig:Hips"
+            chains = make_chains(context, rig, prefix, [(col[0].co.copy(), col[-1].co.copy()) for col in picks],
+                                 hang_from, (0.0, centre_y))
+            start = max(names) + 1
+            for k, bone in enumerate(b for ch in chains for b in ch[3]):
+                names[start + k] = bone
+                by_name[bone] = start + k
+            for col in columns:
+                for nv in col[1:]:
+                    nv[out_deform].clear()
+                    for bone, w in chain_weights(nv.co, chains, (0.0, centre_y)).items():
+                        nv[out_deform][by_name[bone]] = w
 
     bmesh.ops.recalc_face_normals(out, faces=out.faces)
     name = "Cloth_" + kind.title()
@@ -297,6 +320,8 @@ def dress(context, rig, top='NONE', bottom='NONE', feet='NONE', colours=None):
     for child in list(rig.children):
         if str(child.get("gla_part", "")).startswith("Cloth_"):
             bpy.data.objects.remove(child, do_unlink=True)
+    for prefix in ("cloth_skirt", "cloth_coat"):
+        remove_chains(context, rig, prefix)
     pieces = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Body")]
     if not pieces:
         raise ValueError("Clothes need a human body (Body: Human (MPFB))")

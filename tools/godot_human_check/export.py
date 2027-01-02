@@ -6,6 +6,7 @@ for name, g, hair, hc, top, bottom, feet, eyes in (("woman", 0.0, "WAIST", (0.45
                                                   ("man", 1.0, "SHORT", (0.08, 0.05, 0.03), "COAT", "TROUSERS", "SHOES", "BLUE")):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     rig = a.human_body.build_human(bpy.context, sliders={"gender": g}, eye_colour=eyes)
+    rig["gla_springs"] = os.environ.get("GLA_SPRINGS", "1") == "1"
     a.human_hair.add_hair(bpy.context, rig, hair, hc)
     a.human_clothes.dress(bpy.context, rig, top, bottom, feet, {"top": (0.35, 0.05, 0.05) if g < 0.5 else (0.2, 0.15, 0.08), "bottom": (0.05, 0.06, 0.15), "feet": (0.05, 0.03, 0.02)})
     names = a.animate_humanoid(bpy.context, rig, lib)

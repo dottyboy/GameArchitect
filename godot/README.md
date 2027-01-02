@@ -10,7 +10,7 @@ The nodes are ordinary ones in groups `gla_player_spawn`, `gla_exit`, `gla_enemy
 
 **Navmesh:** baked for an agent of radius 0.5 m and height 1.75 m. The default step stairs are too high for it: use the *Ramp* stair style for levels with floors. Locked doors are not cut out of the navmesh.
 
-**Models** (`GlaModel`): `loop_animations(character)`, and for vehicles `aim(vehicle, yaw, elevation)`, `roll(vehicle, metres)`, `set_team_colour(vehicle, colour)`.
+**Models** (`GlaModel`): `loop_animations(character)`, `add_springs(character)` (for humans made with *Spring bones (Godot)*: a SpringBoneSimulator3D on the skirt, coat-tail and long-hair chains, with capsules around the hips, legs, back, neck, shoulders and upper arms; call it once after adding the character to the scene), and for vehicles `aim(vehicle, yaw, elevation)`, `roll(vehicle, metres)`, `set_team_colour(vehicle, colour)`.
 
 **Drivable vehicles** (`GlaVehicle`, a VehicleBody3D): in Blender, Draw a Vehicle's **Export .glb** (or Models → Vehicle's export) writes the model; in Godot, *Project > Tools > Make drivable vehicle from .glb...* saves `<name>_drivable.tscn` next to it. When the scene starts, the vehicle finds its wheels by name and makes the rest:
 

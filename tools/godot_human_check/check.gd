@@ -42,6 +42,8 @@ func _initialize() -> void:
 		x += 1.2
 		root.add_child(c)
 		chars.append(c)
+		var springs: SpringBoneSimulator3D = load("res://gla_model.gd").add_springs(c)
+		check(name + ": spring chains simulated", springs != null and springs.setting_count >= 10, str(springs.setting_count if springs else 0))
 		var cards := 0
 		var scissor := 0
 		for pair: Array in mats(c):
@@ -70,8 +72,11 @@ func _initialize() -> void:
 			var anim: String = shot[0]
 			if player.has_animation(anim):
 				player.play(anim)
-				player.seek(player.get_animation(anim).length * shot[1], true)
-				player.pause()
+				player.seek(maxf(0.0, player.get_animation(anim).length * shot[1] - 0.6), true)
+		for i in 36:
+			await process_frame
+		for c: Node3D in chars:
+			(c.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).pause()
 		await process_frame
 		for view: Array in [["front", Vector3(0.6, 1.1, 2.3)], ["back", Vector3(0.6, 1.1, -2.3)]]:
 			cam.position = view[1]

@@ -469,6 +469,7 @@ class OBJECT_OT_GLACharacter(bpy.types.Operator):
             try:
                 rig = build_human(context, {name: getattr(scene, "gla_human_" + name) for name, _l, _d in HUMAN_SLIDERS},
                                   tuple(scene.gla_char_skin), scene.cursor.location.copy(), old, eye_colour=scene.gla_human_eyes)
+                rig["gla_springs"] = bool(scene.gla_human_springs)
                 add_hair(context, rig, scene.gla_human_hair, tuple(scene.gla_human_hair_colour))
                 _dress(context, rig)
             except _ERRORS as exc:
@@ -610,6 +611,7 @@ def _draw_human(layout, scene):
         row.prop(scene, "gla_human_" + slot, text="")
         row.prop(scene, "gla_human_%s_colour" % slot, text="")
     col.operator("object.gla_human_dress", icon='MATCLOTH')
+    layout.prop(scene, "gla_human_springs")
     big = layout.row()
     big.scale_y = 1.4
     big.enabled = mpfb_available()
@@ -627,6 +629,7 @@ def _draw_human(layout, scene):
 
 def _dress(context, rig):
     scene = context.scene
+    rig["gla_springs"] = bool(scene.gla_human_springs)
     return dress(context, rig, scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet,
                  {slot: tuple(getattr(scene, "gla_human_%s_colour" % slot)) for slot in ("top", "bottom", "feet")})
 
@@ -677,6 +680,7 @@ class OBJECT_OT_GLAHumanHair(bpy.types.Operator):
             self.report({'ERROR'}, "Select a human character first")
             return {'CANCELLED'}
         try:
+            rig["gla_springs"] = bool(context.scene.gla_human_springs)
             add_hair(context, rig, context.scene.gla_human_hair, tuple(context.scene.gla_human_hair_colour))
         except _ERRORS as exc:
             self.report({'ERROR'}, str(exc))
@@ -716,6 +720,9 @@ HUMANOID_CLASSES = (OBJECT_OT_GLAHumanEyes, OBJECT_OT_GLAHumanDress, OBJECT_OT_G
 HUMANOID_PROPS = {
     "gla_char_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='FIGURE'),
     "gla_human_eyes": lambda: EnumProperty(name="Eyes", items=EYE_ITEMS, default='BROWN'),
+    "gla_human_springs": lambda: BoolProperty(name="Spring bones (Godot)", default=False,
+                                              description="Chains of bones in skirts, coat tails and long hair, for Godot's "
+                                                          "SpringBoneSimulator3D (GlaModel.add_springs): they sway and let the legs through"),
     "gla_human_hair": lambda: EnumProperty(name="Hair", items=HAIR_ITEMS, default='SHORT'),
     "gla_human_hair_colour": _colour("Hair colour", (0.12, 0.07, 0.04)),
     "gla_human_top": lambda: EnumProperty(name="Top", items=TOP_ITEMS, default='TSHIRT'),

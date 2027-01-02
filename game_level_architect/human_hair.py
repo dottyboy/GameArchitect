@@ -14,6 +14,8 @@ import random
 import bmesh
 import bpy
 import numpy as np
+
+from .human_springs import chain_weights, make_chains, remove_chains
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -409,8 +411,10 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
 
     # ---- a ponytail or a bun at the back of the head
     back_at = Vector((0.0, back_y, eye + 0.25 * (top - eye)))
+    tail_line = []
+    fall_lines = [(c[0].co.copy(), c[-1].co.copy()) for c in columns if c is not None]
     if style == 'PONYTAIL':
-        _tail(bm, skin, back_at, top - neck)
+        tail_line = _tail(bm, skin, back_at, top - neck)
     elif style == 'BUN':
         _bun(bm, skin, Vector((0.0, back_y, eye + 0.55 * (top - eye))), 0.045 * (top - neck) / 0.2)
 
@@ -467,9 +471,47 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
                 if name not in groups:
                     groups[name] = obj.vertex_groups.new(name=name)
                 groups[name].add([v.index], w / total, 'REPLACE')
+    remove_chains(context, rig, "hair")
+    if rig.get("gla_springs") and (style in ('LONG', 'WAIST') and len(fall_lines) >= 4 or style == 'PONYTAIL' and tail_line):
+        _hair_chains(context, rig, obj, style, fall_lines, tail_line, centre_y, neck, groups)
     obj.modifiers.new("Armature", 'ARMATURE').object = rig
     context.view_layer.update()
     return obj
+
+
+def _hair_chains(context, rig, obj, style, fall_lines, tail_line, centre_y, neck, groups):
+    """Spring-bone chains from the head down the long hair (or the ponytail), and the hanging part weighted to them."""
+    if style == 'PONYTAIL':
+        lines = [(tail_line[1], tail_line[-1])]
+    else:
+        count = 8 if style == 'LONG' else 10
+        behind = sorted(fall_lines, key=lambda ln: math.atan2(ln[0].x, -(ln[0].y - centre_y)) % (2 * math.pi))
+        lines = [behind[round(i * (len(behind) - 1) / (count - 1))] for i in range(count)]
+    chains = make_chains(context, rig, "hair", lines, HEAD, (0.0, centre_y))
+    top_z = max(ln[0].z for ln in lines)
+    for v in obj.data.vertices:
+        if style == 'PONYTAIL':
+            along = lines[0][1] - lines[0][0]
+            t = (v.co - lines[0][0]).dot(along) / along.length_squared
+            dist = (v.co - (lines[0][0] + along * max(0.0, min(1.0, t)))).length
+            blend = 1.0 if (t > 0.0 and dist < 0.06) else 0.0
+        else:
+            blend = _smoothstep(min(top_z, neck + 0.02), neck - 0.06, v.co.z)
+        if blend <= 0.0:
+            continue
+        old = {obj.vertex_groups[g.group].name: g.weight for g in v.groups}
+        mix = {n: w * (1.0 - blend) for n, w in old.items()}
+        for name, w in chain_weights(v.co, chains, (0.0, centre_y)).items():
+            mix[name] = mix.get(name, 0.0) + w * blend
+        for index in [g.group for g in v.groups]:
+            obj.vertex_groups[index].remove([v.index])
+        top4 = sorted(mix.items(), key=lambda kv: -kv[1])[:4]
+        total = sum(w for _n, w in top4) or 1.0
+        for name, w in top4:
+            if w / total > 0.01:
+                if name not in groups:
+                    groups[name] = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+                groups[name].add([v.index], w / total, 'REPLACE')
 
 
 def _strands_rgba(colour, seed, size=512):
@@ -652,7 +694,7 @@ def _ring(bm, centre, axis, radius, sides=8):
 
 def _tail(bm, skin, start, head_size):
     """A tapering tube from the back of the head, first out and then down, off the skin."""
-    rings, prev = [], None
+    rings, prev, centres = [], None, []
     length = 1.4 * head_size
     for k in range(11):
         t = k / 10
@@ -661,6 +703,7 @@ def _tail(bm, skin, start, head_size):
         centre = skin.outside(centre, radius + 0.006)
         axis = (centre - prev).normalized() if prev is not None else Vector((0, 0.3, -1)).normalized()
         rings.append(_ring(bm, centre, axis, radius))
+        centres.append(centre.copy())
         prev = centre
     for a, b in zip(rings, rings[1:]):
         for i in range(len(a)):
@@ -669,6 +712,7 @@ def _tail(bm, skin, start, head_size):
     last = rings[-1]
     for i in range(len(last)):
         bm.faces.new((last[i], last[(i + 1) % len(last)], tip))
+    return centres
 
 
 def _bun(bm, skin, at, radius):

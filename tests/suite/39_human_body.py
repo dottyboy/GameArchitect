@@ -222,6 +222,32 @@ else:
     scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet = 'TSHIRT', 'TROUSERS', 'SHOES'
     bpy.ops.object.gla_human_dress()
 
+    # spring bones: chains down the skirt, the coat tails and long hair, the loose parts weighted to them
+    scene.gla_human_springs = True
+    scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet, scene.gla_human_hair = 'COAT', 'SKIRT', 'BOOTS', 'WAIST'
+    bpy.context.view_layer.objects.active = _hu
+    bpy.ops.object.gla_human_hair()
+    bpy.ops.object.gla_human_dress()
+    _chains = {b.name.rsplit("_c", 1)[0] for b in _hu.data.bones if b.name.startswith(("cloth_", "hair_"))}
+    _skirt = next(o for o in _hu.children if o.get("gla_cloth") == 'SKIRT')
+    _hair_o = next(o for o in _hu.children if o.get("gla_part") == "Hair")
+    check("Springs: chains for the skirt, the coat tails and the long hair, three bones each, hanging from the hips, thighs or head",
+          _chains == {"cloth_skirt", "cloth_coat", "hair"}
+          and all(len([b for b in _hu.data.bones if b.name.startswith(p + "_c00_b")]) == 3 for p in _chains)
+          and _hu.data.bones["hair_c00_b0"].parent.name == "mixamorig:Head"
+          and {_hu.data.bones["cloth_skirt_c%02d_b0" % i].parent.name for i in range(12)} >= {"mixamorig:Hips", "mixamorig:LeftUpLeg", "mixamorig:RightUpLeg"},
+          str(sorted(_chains)))
+    check("Springs: the skirt's and the hair's loose parts hang on the chains, every vertex weighted",
+          any(g.name.startswith("cloth_skirt_c") for g in _skirt.vertex_groups) and any(g.name.startswith("hair_c") for g in _hair_o.vertex_groups)
+          and all(v.groups for v in _skirt.data.vertices) and all(v.groups for v in _hair_o.data.vertices))
+    scene.gla_human_springs = False
+    bpy.ops.object.gla_human_hair()
+    bpy.ops.object.gla_human_dress()
+    check("Springs: switched off, dressing again takes the chains away", not any(b.name.startswith(("cloth_", "hair_")) for b in _hu.data.bones))
+    scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet, scene.gla_human_hair = 'TSHIRT', 'TROUSERS', 'SHOES', 'LONG'
+    bpy.ops.object.gla_human_hair()
+    bpy.ops.object.gla_human_dress()
+
     # segments: cut at the joints, every piece closed and still on the skeleton
     _faces = len(_body.data.polygons)
     scene.gla_human_segments, scene.gla_human_caps = '14', True
