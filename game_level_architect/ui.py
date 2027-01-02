@@ -313,6 +313,10 @@ class OBJECT_OT_GenerateAllSteps(bpy.types.Operator):
     def execute(self, context):
         for idname, label in self.STEPS:
             group, name = idname.split(".")
+            if name == "generate_level_stairs" and _no_stairs_in_blueprint(context.scene):
+                # A single-floor level has no stair tiles: nothing to do in Step 3, and nothing to warn about.
+                self.report({'INFO'}, "No stairs in this level -- skipped Step 3.")
+                continue
             try:
                 result = getattr(getattr(bpy.ops, group), name)()
             except RuntimeError as exc:
@@ -327,6 +331,17 @@ class OBJECT_OT_GenerateAllSteps(bpy.types.Operator):
                 return {'CANCELLED'}
         self.report({'INFO'}, "Generated all steps.")
         return {'FINISHED'}
+
+
+def _no_stairs_in_blueprint(scene):
+    """True when the Blueprint exists, carries stair data, and that data has no stair run."""
+    from .common import _fine_level_height
+    from .meshes import _read_stair_runs
+    blueprint_obj = bpy.data.objects.get(BLUEPRINT_OBJECT_NAME)
+    if blueprint_obj is None or blueprint_obj.type != 'MESH':
+        return False
+    runs = _read_stair_runs(blueprint_obj, scene.wfc_tile_size, _fine_level_height(scene))
+    return runs is not None and not runs
 
 
 class VIEW3D_PT_GameLevelArchitect(bpy.types.Panel):

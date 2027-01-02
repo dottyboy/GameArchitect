@@ -8,6 +8,8 @@ scene.wfc_width, scene.wfc_length, scene.wfc_height = 14, 14, 1
 scene.wfc_random_seed = False
 scene.wfc_seed = 7
 check("All Steps: operator runs", bpy.ops.object.generate_all_steps() == {'FINISHED'})
+check("All Steps: a level without stairs is recognised, so Step 3 is skipped without a warning",
+      addon._no_stairs_in_blueprint(bpy.context.scene) == (bpy.data.objects.get(addon.STAIRS_OBJECT_NAME) is None))
 check("All Steps: steps 1, 2, 4 report done", all(addon._level_step_done(n) for n in (1, 2, 4)))
 check("All Steps: Blueprint, walls and doors exist",
       all(any(n.startswith(p) for n in bpy.data.objects.keys())

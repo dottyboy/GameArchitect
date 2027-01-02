@@ -1062,12 +1062,13 @@ def _plan_build_nodes(context, root, resolved, built, skipped, warnings):
 
 
 def _plan_build_nodes_skinned(context, root, resolved, built, skipped, warnings):
+    notes = []                                        # what was built, worth a line but nothing to worry about
     for node, path in plan_iter(root):
         _styles._ACTIVE_SKIN = "ink" if plan_pick_style(resolved[path]["style"], resolved[path]["seed"]) == "ink" else ""
         if node["type"] == "terrain":
             stats = _plan_build_terrain(context, root, resolved, {**node, "style": None}, path)
             built.append("/".join(path))
-            warnings.append("%s: terrain %d..%d m, %d pad%s, scatter %s" % (
+            notes.append("%s: terrain %d..%d m, %d pad%s, scatter %s" % (
                 "/".join(path), round(stats["min"]), round(stats["max"]), stats["pads"], "" if stats["pads"] == 1 else "s",
                 ", ".join("%d %s" % (n, k) for k, n in sorted(stats["scatter"].items())) or "none"))
             continue
@@ -1090,7 +1091,7 @@ def _plan_build_nodes_skinned(context, root, resolved, built, skipped, warnings)
         info = resolved[path]
         fn(context, {**node, "style": plan_pick_style(info["style"], info["seed"])}, info["world"], info["seed"], path)
         built.append("/".join(path))
-    return {"built": built, "skipped": skipped, "warnings": warnings}
+    return {"built": built, "skipped": skipped, "warnings": warnings, "notes": notes}
 
 
 def plan_apply_shape(plan, mode):

@@ -248,7 +248,8 @@ for c in list(bpy.data.collections):
     bpy.data.collections.remove(c)
 land = addon.plan_new_example(bpy.context.scene, 'LAND', set())
 lres = addon.plan_build(bpy.context, land)
-tw_ = [w_ for w_ in lres["warnings"] if "terrain" in w_]
+tw_ = [w_ for w_ in lres["notes"] if "terrain" in w_]
+check("Terraces: the terrain summary is a note, not a warning", not any("terrain" in w_ for w_ in lres["warnings"]), str(lres["warnings"]))
 import re as _re
 mx_ = float(_re.search(r"terrain (-?\d+)\.\.(-?\d+) m", tw_[0]).group(2)) if tw_ else 0.0
 check("Terraces: the city on land builds a heightmap terrain (mountains 60+ m) and the city on it", mx_ > 60 and any("TerraceCity" in o.name for o in bpy.data.objects)

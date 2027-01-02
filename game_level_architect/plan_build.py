@@ -176,7 +176,8 @@ def world_build(context, w, chunk_cells=64, monuments=True, skin=""):
 
 
 def plan_build(context, root):
-    """Validates and builds a plan tree. Returns {'built': [paths], 'skipped': [(path, why)], 'warnings': [...]}.
+    """Validates and builds a plan tree. Returns {'built': [paths], 'skipped': [(path, why)], 'warnings': [...], 'notes': [...]}
+    (notes: summaries of what was built, e.g. a terrain's height range and scatter counts).
     Raises PlanError on validation errors or a builder failure. Rebuilding replaces the earlier result."""
     errors, warnings = plan_validate(root)
     if errors:

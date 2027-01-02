@@ -68,6 +68,8 @@ class OBJECT_OT_PlanBuild(bpy.types.Operator):
             self.report({'WARNING'}, "%s skipped: %s" % (path, why))
         for line in result["warnings"]:
             self.report({'WARNING'}, line)
+        for line in result.get("notes", []):
+            self.report({'INFO'}, line)
         self.report({'INFO'}, "Built %d part(s)." % len(result["built"]))
         return {'FINISHED'}
 
