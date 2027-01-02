@@ -102,6 +102,7 @@ SUITE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "suite")
 _only = [x for x in os.environ.get("GLA_SUITE_ONLY", "").split(",") if x]
 for _part in sorted(f for f in os.listdir(SUITE_DIR) if f.endswith(".py") and (not _only or any(x in f for x in _only))):
     _path = os.path.join(SUITE_DIR, _part)
+    print("=== PART " + _part)
     with open(_path, encoding="utf-8") as _f:
         exec(compile(_f.read(), _path, "exec"), globals())
 

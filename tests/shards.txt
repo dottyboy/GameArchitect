@@ -1,0 +1,13 @@
+# Groups of suite parts that run side by side, each in a Blender of its own (tools/run_shards.sh).
+# A line is a GLA_SUITE_ONLY list. Parts 02-06 build on 01 and 12-13 on 11, so they stay in one group with it;
+# 10_ (the panel helper) goes first in every other group. A part in no group gets a group of its own.
+01_,02_,03_,04_,05_,06_,07_,08_,09_
+10_,11_,12_,13_
+10_,14_
+10_,15_
+10_,16_
+10_,17_,18_,19_
+10_,20_,21_,22_
+10_,23_
+10_,24_,25_,26_,27_,28_,29_,30_,31_,32_
+10_,33_,34_,35_
