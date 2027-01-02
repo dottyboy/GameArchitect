@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Draw a Vehicle, simpler**: **Live** update (on by default) builds the model again as soon as a box or point changes, so Generate is pressed once; the panel is short, with the usual steps on top and *From a picture*, *Trains and trailers* and *Railway track* as closed sections. The Models kinds are a list instead of eight cramped tabs.
+
 ## 0.77.0 — classic vehicles as skeletons, sliders, cut openings
 
 - **Skeleton from Picture**: **Cut openings** (off by default) cuts the gaps where the picture shows the background through the vehicle (a roll cage, an open side) out of the shell.

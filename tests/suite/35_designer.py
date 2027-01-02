@@ -475,6 +475,49 @@ scene.gla_mode, scene.gla_model_kind = 'LEVEL', 'HUMANOID'
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 
+# live update: change a box and the model follows, without Generate; selecting or moving does not rebuild
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.gla_skel_live = True
+_sk = addon.new_skeleton(bpy.context, 'SEDAN')
+_m = addon.build_design(bpy.context, _sk)
+_w0 = max(abs((o.matrix_world @ v.co).x) for o in bpy.data.objects if o.name.startswith("Body") for v in o.data.vertices)
+_name0 = _m.name
+for _c in _sk.children:
+    _c.select_set(True)
+bpy.context.view_layer.update()
+_same = bpy.data.objects.get(_name0) is not None
+try:
+    _m.name
+    _kept = True
+except ReferenceError:
+    _kept = False
+check("Live update: selecting the boxes does not build the model again", _same and _kept)
+_sk.location.x = 5.0
+bpy.context.view_layer.update()
+try:
+    _moved = abs(_m.location.x - 5.0) < 1e-6
+except ReferenceError:
+    _moved = False
+check("Live update: moving the skeleton moves its model along, without building it again", _moved)
+for _c in _sk.children:
+    if _c.get("gla_station") is not None:
+        _c.scale.x *= 1.3
+bpy.context.view_layer.update()
+_body = next(o for o in bpy.data.objects if o.name.startswith("Body") and o.parent is not None and o.parent.name == _sk["gla_model"])
+_w1 = max(abs(v.co.x) for v in _body.data.vertices)
+check("Live update: widening the boxes widens the model at once, no Generate needed", _w1 > _w0 * 1.2, "%.2f -> %.2f" % (_w0, _w1))
+scene.gla_skel_live = False
+for _c in _sk.children:
+    if _c.get("gla_station") is not None:
+        _c.scale.x *= 1.3
+bpy.context.view_layer.update()
+_body2 = next(o for o in bpy.data.objects if o.name.startswith("Body") and o.parent is not None and o.parent.name == _sk["gla_model"])
+check("Live update: switched off, the model waits for Generate", abs(max(abs(v.co.x) for v in _body2.data.vertices) - _w1) < 1e-6)
+scene.gla_skel_live = True
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
 _log = {"props": [], "ops": [], "sections": []}
 scene.gla_mode, scene.gla_model_kind = 'MODELS', 'DESIGN'
 try:

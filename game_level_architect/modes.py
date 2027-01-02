@@ -16,7 +16,7 @@ from .humanoid import HUMANOID_CLASSES, HUMANOID_PROPS, _draw_characters
 from .vehicles import VEHICLE_CLASSES, VEHICLE_PROPS, _draw_vehicles
 from .items import ITEM_CLASSES, ITEM_PROPS, _draw_items
 from .nature import NATURE_CLASSES, NATURE_PROPS, _draw_nature
-from .designer import DESIGNER_CLASSES, DESIGNER_PROPS, _draw_designer
+from .designer import DESIGNER_CLASSES, DESIGNER_PROPS, _draw_designer, register_designer, unregister_designer
 from .rails import RAIL_CLASSES, RAIL_PROPS, _draw_rails
 from .shapes import SHAPE_CLASSES, SHAPE_PROPS, _draw_shapes, register_shapes, unregister_shapes
 from .buildings import BUILDING_CLASSES, BUILDING_PROPS, _draw_buildings
@@ -223,7 +223,7 @@ def _draw_world(layout, scene):
 
 
 def _draw_models(layout, scene, context=None):
-    layout.row(align=True).prop(scene, "gla_model_kind", expand=True)
+    layout.prop(scene, "gla_model_kind", text="")
     {'HUMANOID': _draw_characters, 'VEHICLE': _draw_vehicles, 'ITEM': _draw_items, 'BUILDING': _draw_buildings, 'CRAFT': _draw_craft, 'SHAPE': _draw_shapes, 'NATURE': _draw_nature, 'DESIGN': _draw_designer}[scene.gla_model_kind](layout, scene)
     _draw_paint(layout, scene, context)
 
@@ -401,6 +401,7 @@ def register_modes():
     _SCENE_PROPS.update(DESIGNER_PROPS)
     _SCENE_PROPS.update(RAIL_PROPS)
     register_shapes()
+    register_designer()
     for name, make in _SCENE_PROPS.items():
         setattr(bpy.types.Scene, name, make())
     for cls in _CLASSES:
@@ -410,6 +411,7 @@ def register_modes():
 
 def unregister_modes():
     unregister_shapes()
+    unregister_designer()
     bpy.types.VIEW3D_HT_header.remove(_draw_header)
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)

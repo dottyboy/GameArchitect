@@ -113,7 +113,6 @@ class OBJECT_OT_GLARail(bpy.types.Operator):
 
 def _draw_rails(layout, scene):
     col = layout.column(align=True)
-    col.label(text="Railway track")
     col.prop(scene, "gla_rail_kind", text="")
     col.prop(scene, "gla_rail_length")
     col.prop(scene, "gla_rail_radius")

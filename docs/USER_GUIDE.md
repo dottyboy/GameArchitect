@@ -606,16 +606,44 @@ Sharp edges come out slightly rounded or uneven; more detail makes this smaller.
 
 ### Draw a Vehicle
 
-Instead of choosing a kind, you draw the vehicle and the shell is built around it.
+Instead of choosing a kind, you draw the vehicle and the shell is built around it. Choose **Draw a Vehicle** in the Models list.
 
-* **New Skeleton** puts a starting skeleton at the 3D cursor (sports car, sedan, bus, airboat, tracked, snow sled, rail car, walker, nine classic vehicles (the same as in Models → Vehicle: tank, armoured carrier, jeep, truck, artillery, anti-aircraft, rocket launcher, van, tractor, so you can reshape them), mole, airplane, seaplane, submarine, helicopter, and a drill-plane-sub that has all of it). It is a set of **boxes** (stations) standing across the vehicle, and **points** (sockets).
-* **Random Franken Vehicle** builds a mixed-up vehicle at once: pick *Anything*, *Futuristic* or *Steampunk* and a **Seed**; every click moves to the next seed. Tracks, wheels, levitators, legs and skis, fans, chimneys and thrusters can all sit on one body, and the skeleton stays for you to edit.
-* **Trailers and trains:** **Build Chain** makes a *Train* (a locomotive and rail cars), a *Road train* (a truck cab and trailers) or a *Car and caravan*; **Units behind** is the number of trailing units. Every unit is hooked on its **Coupling** to the one before and swings around it, so turning the rear coupling (rotate it around Z) swings the units behind. **Hook On a Unit** adds one more unit (the skeleton chosen in *Start from*: also a bus, a walker, anything) behind the selected vehicle or the end of its chain. Units without couplings are put end to end. Generating the first unit again keeps the others hooked on. The skeletons of the extra units wait to the left, so you can reshape each one.
-* **Lay Track** (at the bottom of the panel) lays a straight, curved or oval railway track at the 3D cursor, at the standard 1.435 m gauge with sleepers and its rail tops at z = 0, so the rail bogies sit on it. **Length**, **Radius** and **Angle** shape it.
-* **Skeleton from Picture** makes a skeleton from a side view (a photo or drawing of a vehicle on a plain background, with good contrast, front on the left unless you tick **Front on the right**). Set **Length** and **Width** in metres first. The silhouette gives the stations, the round feet at the bottom give the wheels, and the vehicle's own colour becomes the paint. With **Picture as the surface** on (the default) the picture is projected onto the body, doors and wheels along the width of the vehicle, so the model looks like the picture from the side (windows, lines, rims and tyres included); the roof and the ends show the paint smeared from the side. The picture is packed in the .blend. Turn it off to get a plain paint colour instead. **Cut openings** (off by default) cuts the gaps where the picture shows the plain background through the vehicle (an open side, a roll cage) out of the shell; it needs a vehicle that is clearly different from its background, because a white car on a white background has no way to tell paint from air. **Front Picture** and **Back Picture** (for a skeleton made from a picture) add a front or back view of the same vehicle, drawn at the same height: the front gives the real width of every cross-section and the wheel positions, and both are projected onto the nose and the tail of the body. It is a starting point: stretch the boxes and add doors and lights by hand. **Save Skeleton** and **Load Skeleton** keep a skeleton in a JSON file.
-* **Stretch the boxes** with S (width, height) and move them with G (along the length, up and down); the front is -Y. Each box is one cross-section, and the shell flows smoothly through all of them, so a bus nose or a fastback roof is just a few boxes. Select a box and the panel shows its **Roundness** slider: 2 is an oval, 8 is almost a rectangle. Select a point and the panel shows its **Size** and its own settings (length, gauge, blades, chord, sweep, dihedral, height) and whether it is **also on the other side**; they are the custom properties of the object, so they can also be animated or edited in the Object properties tab. **Add Station** puts a new box at the 3D cursor, shaped like the shell is there now.
-* **Add Socket** puts a typed point at the 3D cursor: **Wheel** (its size is the radius), **Door**, **Light**, **Propeller** (custom property **gla_blades**), **Coupling** (where a trailer hooks on), **Track** (size is the sprocket radius, **gla_length** the length; place it beside the body), **Ski** (size is half its length; the point is where the ski touches the ground, a strut reaches up to the body), **Rail bogie** (size is the wheel radius, **gla_gauge** the gauge, 1.435 m) **Levitator** (a hover pad on a strut, floating above the ground), **Chimney**, **Thruster** (a rocket nozzle pointing backwards) **Drill** (a spiral cone at the nose; size is its radius, **gla_length** its length), **Wing** (size is the half span; **gla_chord**, **gla_sweep**, **gla_dihedral** shape it; the outer part is a hinged aileron; also use it for tail planes and a submarine's dive planes), **Fin** (a vertical tail with a rudder), **Rotor** (a helicopter rotor turning around Z), **Ship screw** (a propeller in a shroud), **Conning tower** (a submarine's sail with a periscope), **Float** (a pontoon on struts), **Turret** (turns around Z; size is its length) or **Gun** (a barrel that stands in the turret it is in and raises around X; size is its radius, with a barrel length and pitch) or **Leg** (size is its length; the point is the hip, the foot lands on the ground below). Points left of the centre line are mirrored to the right; set the custom property **gla_mirror** to off if you place both sides yourself. Wheels get an arch cut in the shell, doors follow the curve of the side and hang on their front edge, and a propeller spins around Y.
-* **Generate** builds the model: a smooth **Body** with window bands and every socket as a part of its own, with its pivot, so the doors and wheels can move in the game. Press it again after changing the skeleton; the previous model is replaced. The paint colour is a vertex colour, so **Game-Ready** exports it as it is.
+**The usual way, top to bottom in the panel:**
+
+1. Pick a starting skeleton and press **New Skeleton**, or pick a style (*Anything*, *Futuristic*, *Steampunk*) and press **Random Franken** for a mixed-up vehicle built at once (every click gives another). **Load** and **Save** keep a skeleton in a file.
+2. Press **Generate** once. From then on, with **Live** on (the default), the model follows the skeleton by itself: change a box or a point and it is built again.
+3. Shape it. The **boxes** are cross-sections: stretch them with S (width, height) and move them with G (along the length, up and down); the front is -Y. Select a box and the panel shows its **Roundness** (2 is an oval, 8 almost a rectangle). **Add Station** adds a box at the 3D cursor, shaped like the shell is there.
+4. Add parts. Choose a kind of point and press **Add Point** (it goes to the 3D cursor). Select a point and the panel shows its **Size** and its own settings, and whether it is **also on the other side** (points left of the centre line are mirrored to the right).
+5. The colour next to **Live** is the paint. It is a vertex colour, so **Game-Ready** exports the model as it is.
+
+**Starting skeletons:** sports car, sedan, bus, airboat, tracked, snow sled, rail car, walker, hover wedge, steam wagon, franken, mole, airplane, seaplane, submarine, helicopter, a drill-plane-submarine, a locomotive, truck cab, trailer, caravan, and the nine classic vehicles of Models → Vehicle (tank, armoured carrier, jeep, truck, artillery, anti-aircraft, rocket launcher, van, tractor).
+
+**Kinds of points** (each becomes a part of its own with its pivot, so it can move in the game):
+
+| Point | What it is | Its settings |
+|---|---|---|
+| Wheel | a wheel; an arch is cut in the shell | size = radius |
+| Track | a caterpillar track beside the body | size = sprocket radius, length, wheels |
+| Ski, Float | a ski on a strut; a pontoon on struts | size = half length |
+| Rail bogie | four rail wheels on a frame | size = wheel radius, gauge (1.435 m) |
+| Leg | a two-jointed leg, the foot on the ground below the hip | size = length |
+| Levitator | a hover pad on a strut, above the ground | size = radius |
+| Door | follows the side, hangs on its front edge | size = width |
+| Light | a head or tail light | size |
+| Propeller, Rotor, Ship screw | spin around Y, around Z, in a shroud | size = radius, blades |
+| Thruster, Chimney | a nozzle pointing back; a smokestack | size = radius |
+| Drill | a spiral cone at the nose | size = radius, length, flutes |
+| Wing | a wing, tail plane or dive plane with an aileron | size = half span, chord, sweep, dihedral |
+| Fin | a vertical tail with a rudder | size = height |
+| Conning tower | a submarine's sail with a periscope | size = half length, height |
+| Turret, Gun | a turret turning around Z; a barrel raising around X, in its turret | size; width, height; barrel length, pitch |
+| Coupling | where a trailer or another unit hooks on | size |
+
+**Closed sections at the bottom of the panel:**
+
+* **From a picture:** set **Length** and **Width** in metres and press **Skeleton from Picture** with a side view (a photo or drawing of one vehicle on a plain background, with good contrast, front on the left unless you tick **Front on the right**). The silhouette gives the boxes, the round feet give the wheels, and the picture is projected onto the body, doors and wheels (**Picture as the surface**), so the model looks like the reference from the side. **Front** and **Back** add a front or back view of the same vehicle, drawn at the same height: the front gives the real width and the look of the nose, the back the tail. **Cut openings** (off by default) cuts the gaps where the picture shows the background through the vehicle (an open side, a roll cage); it needs a vehicle clearly different from the background.
+* **Trains and trailers:** **Build Chain** makes a *Train*, a *Road train* or a *Car and caravan*, with the number of units behind. Every unit hangs on its coupling and swings around it. **Hook On a Unit** adds one more unit (the skeleton chosen at the top, any of them) behind the selected vehicle or the end of its chain. The skeletons of the extra units wait to the left, so you can reshape each one.
+* **Railway track:** a straight, curved or oval track at the 3D cursor, at the standard gauge, with its rail tops at z = 0, so the bogies sit on it.
 
 ### Rocks and ivy
 

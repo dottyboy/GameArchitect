@@ -13,6 +13,7 @@ import random
 
 import bmesh
 import bpy
+from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 from mathutils import Matrix, Vector
 
@@ -879,6 +880,7 @@ def build_design(context, skel, colour=None, location=None):
         made[name].location = pivot - pivots[parent]
     root.location = location if location is not None else skel.matrix_world.translation
     skel["gla_model"] = root.name
+    _live_seen[skel.name] = _skeleton_key(skel)
     context.view_layer.update()
     if chain:
         root["gla_chain"] = chain
@@ -1164,7 +1166,8 @@ class OBJECT_OT_GLASkeletonGenerate(bpy.types.Operator):
             return {'CANCELLED'}
         root["gla_use_picture"] = bool(context.scene.gla_skel_texture)
         root["gla_cut"] = bool(context.scene.gla_skel_cut)
-        model = build_design(context, root, tuple(context.scene.gla_skel_colour))
+        root["gla_colour"] = list(context.scene.gla_skel_colour)
+        model = build_design(context, root)
         if model is None:
             self.report({'ERROR'}, "The skeleton needs at least two stations")
             return {'CANCELLED'}
@@ -1568,52 +1571,112 @@ def _draw_selected(layout):
             box.prop(obj, '["gla_mirror"]', text="Also on the other side")
 
 
+# ------------------------------------------------------------------------------------------------ live update
+
+_live_busy = False
+_live_seen = {}
+
+
+def _skeleton_key(root):
+    data = skeleton_to_dict(root)
+    data['cut'], data['use'] = bool(root.get("gla_cut")), bool(root.get("gla_use_picture", True))
+    return json.dumps(data, sort_keys=True, default=str)
+
+
+@persistent
+def _live_update(scene, depsgraph=None):
+    """A generated skeleton follows its boxes and points: change one and the model is built again (only when it really changed)."""
+    global _live_busy
+    if _live_busy or depsgraph is None or not getattr(scene, "gla_skel_live", False):
+        return
+    roots = set()
+    for update in depsgraph.updates:
+        obj = getattr(update.id, "original", None)
+        if not isinstance(obj, bpy.types.Object):
+            continue
+        if obj.get("gla_skel"):
+            roots.add(obj.name)
+        elif obj.parent is not None and obj.parent.get("gla_skel") and (obj.get("gla_station") is not None or obj.get("gla_socket")):
+            roots.add(obj.parent.name)
+    _live_busy = True
+    try:
+        for name in roots:
+            root = bpy.data.objects.get(name)
+            model = bpy.data.objects.get(root.get("gla_model", "")) if root is not None else None
+            if model is None:
+                continue
+            if model.parent is None:                                 # moving the skeleton moves its model
+                model.location = root.matrix_world.translation
+            key = _skeleton_key(root)
+            if _live_seen.get(root.name) != key:
+                if root.name in _live_seen:
+                    build_design(bpy.context, root)
+                _live_seen[root.name] = key
+    finally:
+        _live_busy = False
+
+
+def register_designer():
+    bpy.app.handlers.depsgraph_update_post.append(_live_update)
+
+
+def unregister_designer():
+    for handler in list(bpy.app.handlers.depsgraph_update_post):
+        if handler.__name__ == "_live_update" and handler.__module__ == __name__:
+            bpy.app.handlers.depsgraph_update_post.remove(handler)
+
+
 def _draw_designer(layout, scene):
+    from .rails import _draw_rails
+    from .ui import _section
     col = layout.column(align=True)
-    col.label(text="1. A skeleton to start from")
-    col.prop(scene, "gla_skel_preset", text="")
-    col.operator("object.gla_skel_new", icon='EMPTY_AXIS')
+    row = col.row(align=True)
+    row.prop(scene, "gla_skel_preset", text="")
+    row.operator("object.gla_skel_new", text="New Skeleton", icon='EMPTY_AXIS')
     row = col.row(align=True)
     row.prop(scene, "gla_skel_style", text="")
-    row.prop(scene, "gla_skel_seed", text="")
-    col.operator("object.gla_skel_random", icon='FILE_REFRESH')
-    col = layout.column(align=True)
-    col.label(text="or from a side view picture")
-    col.prop(scene, "gla_skel_length")
-    col.prop(scene, "gla_skel_width")
-    col.prop(scene, "gla_skel_count")
-    col.prop(scene, "gla_skel_flip")
-    col.prop(scene, "gla_skel_texture")
-    col.prop(scene, "gla_skel_cut")
-    col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
+    row.operator("object.gla_skel_random", text="Random Franken", icon='FILE_REFRESH')
     row = col.row(align=True)
-    row.operator("object.gla_skel_view", text="Front Picture", icon='IMAGE_DATA').which = 'FRONT'
-    row.operator("object.gla_skel_view", text="Back Picture", icon='IMAGE_DATA').which = 'BACK'
-    row = col.row(align=True)
-    row.operator("object.gla_skel_load", icon='FILE_FOLDER')
-    row.operator("object.gla_skel_save", icon='FILE_TICK')
+    row.operator("object.gla_skel_load", text="Load", icon='FILE_FOLDER')
+    row.operator("object.gla_skel_save", text="Save", icon='FILE_TICK')
+    _draw_selected(layout)
     col = layout.column(align=True)
-    col.label(text="Trailers and trains")
-    row = col.row(align=True)
-    row.prop(scene, "gla_chain_recipe", text="")
-    row.prop(scene, "gla_chain_count", text="")
-    col.operator("object.gla_chain_build", icon='LINKED')
-    col.operator("object.gla_chain_add", icon='PLUS')
-    col = layout.column(align=True)
-    col.label(text="2. Shape it: scale and move the boxes")
+    col.label(text="Stretch and move the boxes, then:")
     col.operator("object.gla_skel_station", icon='MESH_PLANE')
     row = col.row(align=True)
     row.prop(scene, "gla_skel_socket", text="")
-    row.operator("object.gla_skel_socket", icon='EMPTY_ARROWS')
-    _draw_selected(layout)
-    col = layout.column(align=True)
-    col.label(text="3. Paint and build")
-    col.prop(scene, "gla_skel_colour", text="Paint")
+    row.operator("object.gla_skel_socket", text="Add Point", icon='EMPTY_ARROWS')
+    row = layout.row(align=True)
+    row.prop(scene, "gla_skel_colour", text="")
+    row.prop(scene, "gla_skel_live", text="Live", toggle=True)
     big = layout.row()
     big.scale_y = 1.4
     big.operator("object.gla_skel_generate", icon='AUTO')
-    from .rails import _draw_rails
-    _draw_rails(layout.box(), scene)
+    body = _section(layout, "GLA_design_picture", "From a picture", 'IMAGE_DATA', default_closed=True)
+    if body is not None:
+        col = body.column(align=True)
+        col.prop(scene, "gla_skel_length")
+        col.prop(scene, "gla_skel_width")
+        col.operator("object.gla_skel_picture", icon='IMAGE_DATA')
+        row = col.row(align=True)
+        row.operator("object.gla_skel_view", text="Front", icon='IMAGE_DATA').which = 'FRONT'
+        row.operator("object.gla_skel_view", text="Back", icon='IMAGE_DATA').which = 'BACK'
+        col = body.column(align=True)
+        col.prop(scene, "gla_skel_count")
+        col.prop(scene, "gla_skel_flip")
+        col.prop(scene, "gla_skel_texture")
+        col.prop(scene, "gla_skel_cut")
+    body = _section(layout, "GLA_design_chain", "Trains and trailers", 'LINKED', default_closed=True)
+    if body is not None:
+        col = body.column(align=True)
+        row = col.row(align=True)
+        row.prop(scene, "gla_chain_recipe", text="")
+        row.prop(scene, "gla_chain_count", text="")
+        col.operator("object.gla_chain_build", icon='LINKED')
+        col.operator("object.gla_chain_add", icon='PLUS')
+    body = _section(layout, "GLA_design_rails", "Railway track", 'CURVE_PATH', default_closed=True)
+    if body is not None:
+        _draw_rails(body, scene)
 
 
 DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonView, OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
@@ -1623,6 +1686,7 @@ DESIGNER_PROPS = {
     "gla_skel_length": lambda: FloatProperty(name="Length (m)", default=4.5, min=0.5, max=60.0),
     "gla_skel_width": lambda: FloatProperty(name="Width (m)", default=1.8, min=0.2, max=8.0),
     "gla_skel_count": lambda: IntProperty(name="Stations", default=24, min=3, max=40),
+    "gla_skel_live": lambda: BoolProperty(name="Live update", description="Build the model again as soon as a box or point of its skeleton changes", default=True),
     "gla_skel_cut": lambda: BoolProperty(name="Cut openings", description="Cut the gaps where the picture shows the plain background through the vehicle (an open side, a roll cage). Needs a vehicle clearly different from the background", default=False),
     "gla_skel_texture": lambda: BoolProperty(name="Picture as the surface", description="Project the picture onto the model, so it looks like it", default=True),
     "gla_skel_flip": lambda: BoolProperty(name="Front on the right", default=False),
