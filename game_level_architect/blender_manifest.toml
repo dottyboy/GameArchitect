@@ -3,7 +3,7 @@ schema_version = "1.0.0"
 # The extension build of Game Architect (Blender 4.2 and newer). build_package.sh keeps `version` in step with
 # bl_info in __init__.py and makes dist/game_level_architect-<version>-extension.zip next to the ordinary add-on zip.
 id = "game_level_architect"
-version = "0.87.0"
+version = "0.88.0"
 name = "Game Architect"
 tagline = "Procedural levels, worlds, vehicles and animations for games"
 maintainer = "Ivica Sršan"
