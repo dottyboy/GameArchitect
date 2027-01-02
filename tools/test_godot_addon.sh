@@ -31,3 +31,10 @@ PY
 "$BLENDER" -b --factory-startup -P "$WORK/tank.py" > /dev/null
 "$GODOT" --headless --path "$WORK" --import > /dev/null 2>&1
 "$GODOT" --headless --path "$WORK" -s test.gd
+# the human demo: its copy of gla_model.gd is the addon's, and it walks with its springs
+cmp "$ROOT/godot/addons/gla_import/gla_model.gd" "$ROOT/examples/godot_human_demo/gla_model.gd" || { echo "examples/godot_human_demo/gla_model.gd differs from the addon's: copy it"; exit 1; }
+DEMO="$(mktemp -d)"
+cp -r "$ROOT/examples/godot_human_demo/." "$DEMO/"
+"$GODOT" --headless --path "$DEMO" --import > /dev/null 2>&1
+"$GODOT" --headless --path "$DEMO" -- --selftest 2>&1 | grep SELFTEST
+rm -rf "$DEMO"

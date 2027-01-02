@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Godot human demo** (`examples/godot_human_demo`): a dressed MPFB woman walking on a plain with WASD or the arrows, her skirt and long hair on spring bones; `--selftest` and `--shot` as in the dungeon demo, and the Godot addon test runs it. Her two animations (idle, walk) are written by `tools/make_godot_human_demo.py`, so the demo holds nothing that may not be shared.
+
 ## 0.86.0 — spring bones for skirts, coat tails and long hair in Godot
 
 - **Skirts and coat tails follow the legs they touch**: cloth near a leg goes with that thigh or shin, cloth away from the legs with the blend of the hips and thighs, so a stepping or raised thigh no longer comes through the front (seen in Godot in the walk and run). Sitting still leaves the middle of a skirt's front hanging open: rigid cloth has its limits.

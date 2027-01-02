@@ -138,6 +138,10 @@ Godot's own physics:
 
 <p align="center"><img src="docs/img/godot_dungeon_demo.png" alt="A generated dungeon in Godot with coloured locked doors, keys, loot and enemy markers" width="720"></p>
 
+`examples/godot_human_demo` walks a dressed human (WASD or arrows) whose skirt and long hair hang on Godot spring bones:
+
+<p align="center"><img src="docs/img/godot_human_demo.png" alt="A generated woman in a red shirt, blue skirt and boots walking on grass in Godot, her long hair on spring bones" width="720"></p>
+
 The *Game Package* export feeds a real engine: the sibling project *Vampire Adventure* (Godot) loads packages as playable
 locations — walkable by rectangles, torches as real lights, doors that swing open, stairs that fade between floors.
 
