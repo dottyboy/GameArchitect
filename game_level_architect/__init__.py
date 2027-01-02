@@ -79,6 +79,7 @@ _MODULES = (
     "animations",
     "model_textures",
     "human_body",
+    "human_hair",
     "humanoid",
     "vehicles",
     "items",

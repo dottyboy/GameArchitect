@@ -12,6 +12,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from mathutils import Matrix, Vector
 
 from .animations import _remove_new, _snapshot
+from .human_hair import HAIR_ITEMS, add_hair
 from .human_body import BODY_ITEMS, HUMAN_SLIDERS, SEGMENT_ITEMS, build_human, mpfb_available, split_body
 from .model_textures import CAP_STRIP, PATTERN_ITEMS, atlas_material, cell_uv, material_image, paint_atlas
 
@@ -467,6 +468,7 @@ class OBJECT_OT_GLACharacter(bpy.types.Operator):
             try:
                 rig = build_human(context, {name: getattr(scene, "gla_human_" + name) for name, _l, _d in HUMAN_SLIDERS},
                                   tuple(scene.gla_char_skin), scene.cursor.location.copy(), old)
+                add_hair(context, rig, scene.gla_human_hair, tuple(scene.gla_human_hair_colour))
             except _ERRORS as exc:
                 self.report({'ERROR'}, str(exc))
                 return {'CANCELLED'}
@@ -593,6 +595,10 @@ def _draw_human(layout, scene):
     for name, _label, _default in HUMAN_SLIDERS:
         col.prop(scene, "gla_human_" + name, slider=True)
     layout.prop(scene, "gla_char_skin")
+    row = layout.row(align=True)
+    row.prop(scene, "gla_human_hair", text="")
+    row.prop(scene, "gla_human_hair_colour", text="")
+    row.operator("object.gla_human_hair", text="", icon='FILE_REFRESH')
     big = layout.row()
     big.scale_y = 1.4
     big.enabled = mpfb_available()
@@ -606,6 +612,25 @@ def _draw_human(layout, scene):
     col.prop(scene, "gla_char_library", text="Library")
     col.operator("object.gla_character_animate", icon='ARMATURE_DATA')
     col.operator("object.gla_character_export", icon='EXPORT')
+
+
+class OBJECT_OT_GLAHumanHair(bpy.types.Operator):
+    """Give the selected human the chosen hair (style and colour), keeping the rest"""
+    bl_idname = "object.gla_human_hair"
+    bl_label = "Hair"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        rig = find_character(context)
+        if rig is None:
+            self.report({'ERROR'}, "Select a human character first")
+            return {'CANCELLED'}
+        try:
+            add_hair(context, rig, context.scene.gla_human_hair, tuple(context.scene.gla_human_hair_colour))
+        except _ERRORS as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
 
 
 class OBJECT_OT_GLAHumanSplit(bpy.types.Operator):
@@ -636,9 +661,11 @@ def _colour(name, default):
     return lambda: FloatVectorProperty(name=name, subtype='COLOR', size=3, min=0.0, max=1.0, default=default)
 
 
-HUMANOID_CLASSES = (OBJECT_OT_GLAHumanSplit, OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
+HUMANOID_CLASSES = (OBJECT_OT_GLAHumanHair, OBJECT_OT_GLAHumanSplit, OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
 HUMANOID_PROPS = {
     "gla_char_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='FIGURE'),
+    "gla_human_hair": lambda: EnumProperty(name="Hair", items=HAIR_ITEMS, default='SHORT'),
+    "gla_human_hair_colour": _colour("Hair colour", (0.12, 0.07, 0.04)),
     "gla_human_segments": lambda: EnumProperty(name="Segments", items=SEGMENT_ITEMS, default='6'),
     "gla_human_caps": lambda: BoolProperty(name="Caps", default=True, description="Close the cut openings (material GLA_Cut)"),
     **{"gla_human_" + name: (lambda label=label, default=default: FloatProperty(name=label, default=default, min=0.0, max=1.0))

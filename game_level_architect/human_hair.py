@@ -1,0 +1,345 @@
+"""Hair for the human body (human_body.py): a game-ready hair mesh grown from the body itself, no AI and no hair system.
+
+The scalp (the head above a hairline running from the forehead down to the nape, ears left out) is lifted off the skin by
+the hair's thickness; from the edge of that cap the hair falls in rows to the length the style wants on each side of the
+head, kept a little off the skin so it never sinks into the neck, the shoulders or the back. A ponytail is a tapering
+tube from the back of the head, a bun a ball on it. The hair is skinned to the head; long hair blends into the weights of
+the skin it lies on, so it follows the back. One double-sided material with a painted strand texture.
+Everything is in the character's own (armature) space: it faces -Y, up is +Z.
+"""
+
+import math
+import random
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+HAIR_ITEMS = (('NONE', "Bald", "No hair"), ('BUZZ', "Buzz cut", "Close to the scalp"), ('SHORT', "Short", "A short cut"),
+              ('BOB', "Bob", "Down to the jaw at the sides and the back"), ('LONG', "Long", "Down over the shoulders and the back"),
+              ('PONYTAIL', "Ponytail", "Short on the head, a tail at the back"), ('BUN', "Bun", "Short on the head, a bun at the back"))
+_THICK = {'BUZZ': 0.003, 'SHORT': 0.012, 'BOB': 0.014, 'LONG': 0.014, 'PONYTAIL': 0.008, 'BUN': 0.008}
+HEAD = "mixamorig:Head"
+_FOLLOW = ("Head", "Neck", "Spine2", "Spine1", "Spine")     # long hair follows these, never an arm
+
+
+def _smoothstep(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+class _Skin:
+    """The body's pieces as one surface to measure against, with the bone weights of every vertex."""
+
+    def __init__(self, pieces):
+        self.co, self.weights, polys = [], [], []
+        for piece in pieces:
+            names = {g.index: g.name for g in piece.vertex_groups}
+            base = len(self.co)
+            for v in piece.data.vertices:
+                self.co.append(v.co.copy())
+                self.weights.append({names[g.group]: g.weight for g in v.groups if g.group in names})
+            polys += [[base + i for i in p.vertices] for p in piece.data.polygons]
+        self.polys = polys
+        self.tree = BVHTree.FromPolygons(self.co, polys)
+
+    def outside(self, p, gap):
+        """p pushed out to at least `gap` above the skin."""
+        at, normal, _i, dist = self.tree.find_nearest(p)
+        if at is None:
+            return p
+        above = (p - at).dot(normal)
+        return p + normal * (gap - above) if above < gap else p
+
+    def weights_near(self, p):
+        _at, _n, index, _d = self.tree.find_nearest(p)
+        mix = {}
+        if index is None:
+            return {HEAD: 1.0}
+        corners = self.polys[index]
+        for i in corners:
+            for name, w in self.weights[i].items():
+                mix[name] = mix.get(name, 0.0) + w / len(corners)
+        return mix
+
+
+def _strand_image(name, colour, seed=0):
+    """256 x 256 streaks along V: every column a slightly different shade, with a soft highlight band."""
+    rng = np.random.default_rng(seed)
+    size = 256
+    cols = rng.random(size)
+    for _ in range(3):                                    # neighbouring strands alike, not pixel noise
+        cols = (np.roll(cols, 1) + cols + np.roll(cols, -1)) / 3
+    cols = (cols - cols.min()) / max(cols.max() - cols.min(), 1e-6)
+    shade = 0.55 + 0.6 * cols[None, :] + 0.08 * rng.random((size, size))
+    v = np.linspace(0, 1, size)[:, None]
+    shade = shade + 0.25 * np.exp(-((v - 0.78) / 0.06) ** 2)   # the shine near the crown
+    shown = np.clip(np.array(colour), 0, 1) ** (1 / 2.2)     # the colour picker's (linear) colour, in the image's sRGB
+    rgb = np.clip(shown[None, None, :] * shade[:, :, None], 0, 1)
+    pixels = np.concatenate([rgb, np.ones((size, size, 1))], axis=2).astype(np.float32)
+    image = bpy.data.images.get(name) or bpy.data.images.new(name, size, size)
+    if tuple(image.size) != (size, size):
+        image.scale(size, size)
+    image.pixels.foreach_set(pixels.ravel())
+    image.pack()
+    return image
+
+
+def _hair_material(name, colour, seed):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = False                      # one layer of hair, seen from both sides
+    nodes = mat.node_tree.nodes
+    bsdf = nodes.get("Principled BSDF")
+    tex = nodes.get("GLA Strands") or nodes.new("ShaderNodeTexImage")
+    tex.name = "GLA Strands"
+    tex.image = _strand_image(name + "_Strands", colour, seed)
+    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.55
+    mat.diffuse_color = tuple(colour) + (1.0,)
+    return mat
+
+
+def _boundary_loop(faces):
+    """The longest closed loop of edges that belong to one face of `faces`, as an ordered list of BMVerts."""
+    inside = set(faces)
+    edges = [e for f in faces for e in f.edges if sum(1 for g in e.link_faces if g in inside) == 1]
+    nxt = {}
+    for e in edges:
+        a, b = e.verts
+        nxt.setdefault(a, []).append(b)
+        nxt.setdefault(b, []).append(a)
+    seen, best = set(), []
+    for start in nxt:
+        if start in seen:
+            continue
+        loop, prev, cur = [start], None, start
+        seen.add(start)
+        while True:
+            options = [v for v in nxt[cur] if v is not prev and v not in seen]
+            if not options:
+                break
+            prev, cur = cur, options[0]
+            seen.add(cur)
+            loop.append(cur)
+        if len(loop) > len(best):
+            best = loop
+    return best
+
+
+def _drop_to(style, angle, eye, chin):
+    """How far down (z) the hair falls at `angle` around the head (0 = the face, pi = the back), or None."""
+    a = abs(angle)
+    if style == 'BOB':
+        return chin + 0.01 if a > math.radians(62) else None
+    if style == 'LONG':
+        if a < math.radians(75):                         # behind the ears: the face stays free
+            return None
+        side = _smoothstep(math.radians(75), math.radians(140), a)
+        return chin - 0.08 - 0.22 * side                  # to the collarbones at the sides, between the shoulder blades behind
+    return None
+
+
+def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
+    """Replaces the character's hair with `style` (HAIR_ITEMS). -> the hair object, or None for NONE."""
+    for child in list(rig.children):
+        if child.get("gla_part") == "Hair":
+            bpy.data.objects.remove(child, do_unlink=True)
+    if style == 'NONE':
+        return None
+    pieces = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Body")]
+    head_piece = next((c for c in pieces if c.get("gla_part") in ("Body", "Body_Head")), None)
+    if head_piece is None:
+        raise ValueError("Hair needs a human body (Body: Human (MPFB))")
+    skin = _Skin(pieces)
+    bones = rig.data.bones
+    top = bones[HEAD].tail_local.z
+    neck = bones[HEAD].head_local.z
+    eyes = [c for c in rig.children if c.name.startswith("Eye_")]
+    eye = sum((e.location.z for e in eyes), 0.0) / len(eyes) if eyes else neck + 0.48 * (top - neck)
+    chin = eye - 0.52 * (eye - neck) - 0.03
+    group = head_piece.vertex_groups.get(HEAD)
+    hv = [v for v in head_piece.data.vertices if any(g.group == group.index and g.weight > 0.5 for g in v.groups)]
+    front_y = min(v.co.y for v in hv)
+    back_y = max(v.co.y for v in hv)
+    half = max(abs(v.co.x) for v in hv)
+    centre_y = (front_y + back_y) / 2 + 0.01
+    z_front = eye + 0.72 * (top - eye)                    # the hairline on the forehead
+    z_back = eye - 0.35 * (eye - neck)                    # and at the nape
+
+    def scalp(co):
+        """> 0 on the scalp: above the hairline (higher at the temples), the ears left out; piecewise linear, so the
+        edge can be cut exactly where it is 0."""
+        t = min(1.0, max(0.0, (co.y - front_y) / (back_y - front_y)))
+        temples = 0.018 * (1.0 - t) * min(1.0, abs(co.x) / half)
+        above = co.z - (z_front + (z_back - z_front) * t + temples)
+        ear = max(0.8 * half - abs(co.x), co.z - (eye + 0.35 * (top - eye)), co.y - (centre_y + 0.03))
+        return min(above, ear)
+
+    thick = _THICK[style]
+    bm = bmesh.new()
+    src = bmesh.new()
+    src.from_mesh(head_piece.data)
+    deform = src.verts.layers.deform.verify()
+    value = {v: scalp(v.co) for v in src.verts}
+    for v in value:
+        if abs(value[v]) < 1e-5:
+            value[v] = 1e-5
+    cut = set()
+    for edge in [e for e in src.edges if (value[e.verts[0]] > 0) != (value[e.verts[1]] > 0)]:
+        a, b = edge.verts
+        _e, v = bmesh.utils.edge_split(edge, a, value[a] / (value[a] - value[b]))
+        value[v] = 0.0
+        cut.add(v)
+    for face in list(src.faces):
+        on = [v for v in face.verts if v in cut]
+        if len(on) == 2 and not any(set(e.verts) == set(on) for e in face.edges):
+            bmesh.utils.face_split(face, on[0], on[1])
+    src.normal_update()
+    scalp_faces = [f for f in src.faces if all(value.get(v, -1) >= 0 for v in f.verts)
+                   and sum(v[deform].get(group.index, 0.0) for v in f.verts) / len(f.verts) > 0.3]
+    scalp = scalp_faces
+    if not scalp:
+        src.free()
+        raise ValueError("No scalp found on this head")
+    made = {}
+    for f in scalp:
+        for v in f.verts:
+            if v not in made:
+                edge = 0.25 + 0.75 * _smoothstep(0.0, 0.03, value.get(v, 0.0))          # thin at the hairline
+                lift = thick * edge * (1.0 + 0.8 * _smoothstep(z_front - 0.01, top, v.co.z))   # fuller on top
+                made[v] = bm.verts.new(skin.outside(v.co + v.normal * lift, thick * 0.8))
+    for f in scalp:
+        bm.faces.new([made[v] for v in f.verts])
+    loop = _boundary_loop(scalp)
+    src.free()
+
+    # ---- the hair falling from the edge of the cap
+    rows = 10
+    columns = []
+    for v in loop:
+        start = made[v].co
+        angle = math.atan2(start.x, -(start.y - centre_y))
+        end = _drop_to(style, angle, eye, chin)
+        if end is None or start.z - end < 0.02:
+            columns.append(None)
+            continue
+        out = Vector((start.x, start.y - centre_y, 0.0))
+        out = out.normalized() if out.length > 1e-6 else Vector((0, 1, 0))
+        column = [made[v]]
+        for k in range(1, rows + 1):
+            t = k / rows
+            p = Vector((start.x, start.y, start.z + (end - start.z) * t)) + out * (0.012 * t)
+            column.append(bm.verts.new(skin.outside(p, thick)))
+        columns.append(column)
+    for i in range(len(loop)):
+        a, b = columns[i], columns[(i + 1) % len(loop)]
+        if a is None or b is None:
+            continue
+        for k in range(rows):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    # where no hair falls, the edge of the cap tapers down onto the skin instead of ending in a step
+    edge = {}
+    for i, v in enumerate(loop):
+        if columns[i] is None:
+            p = made[v].co
+            at, normal, _idx, _d = skin.tree.find_nearest(p + Vector((0, 0, -0.008)))
+            edge[i] = bm.verts.new(at + normal * 0.0015) if at is not None else None
+    for i in range(len(loop)):
+        j = (i + 1) % len(loop)
+        if edge.get(i) is not None and edge.get(j) is not None:
+            bm.faces.new((made[loop[i]], made[loop[j]], edge[j], edge[i]))
+
+    # ---- a ponytail or a bun at the back of the head
+    back_at = Vector((0.0, back_y, eye + 0.25 * (top - eye)))
+    if style == 'PONYTAIL':
+        _tail(bm, skin, back_at, top - neck)
+    elif style == 'BUN':
+        _bun(bm, skin, Vector((0.0, back_y, eye + 0.55 * (top - eye))), 0.045 * (top - neck) / 0.2)
+
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv = bm.loops.layers.uv.new("UVMap")
+    for face in bm.faces:
+        coords = []
+        for corner in face.loops:
+            p = corner.vert.co
+            coords.append([(math.atan2(p.x, -(p.y - centre_y)) + math.pi) / (2 * math.pi) * 4, (top - p.z) * 3])
+        us = [c[0] for c in coords]
+        if max(us) - min(us) > 2:                          # across the seam at the back
+            for c in coords:
+                if c[0] < 2:
+                    c[0] += 4
+        for corner, c in zip(face.loops, coords):
+            corner[uv].uv = c
+    mesh = bpy.data.meshes.new("Hair")
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mesh.materials.append(_hair_material("GLA_Hair_" + rig.name, colour, seed))
+    obj = bpy.data.objects.new("Hair", mesh)
+    obj["gla_part"] = "Hair"
+    obj["gla_hair"] = style
+    for collection in rig.users_collection:
+        collection.objects.link(obj)
+    obj.parent = rig
+    obj.matrix_parent_inverse = head_piece.matrix_parent_inverse.copy()
+
+    # ---- weights: the head, and below the neck the skin the hair lies on
+    groups = {}
+    for v in mesh.vertices:
+        blend = _smoothstep(neck + 0.02, neck - 0.12, v.co.z)
+        mix = {HEAD: 1.0 - blend}
+        if blend > 0:
+            near = {n: w for n, w in skin.weights_near(v.co).items() if n.split(":")[-1] in _FOLLOW} or {"mixamorig:Spine2": 1.0}
+            total_near = sum(near.values())
+            for name, w in near.items():
+                mix[name] = mix.get(name, 0.0) + blend * w / total_near
+        top4 = sorted(mix.items(), key=lambda kv: -kv[1])[:4]
+        total = sum(w for _n, w in top4) or 1.0
+        for name, w in top4:
+            if w / total > 0.01:
+                if name not in groups:
+                    groups[name] = obj.vertex_groups.new(name=name)
+                groups[name].add([v.index], w / total, 'REPLACE')
+    obj.modifiers.new("Armature", 'ARMATURE').object = rig
+    context.view_layer.update()
+    return obj
+
+
+def _ring(bm, centre, axis, radius, sides=8):
+    side = axis.orthogonal().normalized()
+    up = axis.cross(side).normalized()
+    return [bm.verts.new(centre + (side * math.cos(2 * math.pi * k / sides) + up * math.sin(2 * math.pi * k / sides)) * radius)
+            for k in range(sides)]
+
+
+def _tail(bm, skin, start, head_size):
+    """A tapering tube from the back of the head, first out and then down, off the skin."""
+    rings, prev = [], None
+    length = 1.4 * head_size
+    for k in range(11):
+        t = k / 10
+        centre = start + Vector((0, 0.035 + 0.02 * math.sin(t * math.pi / 2), -length * t * t * 0.9 - 0.02 * t))
+        radius = 0.028 * (1.0 - 0.6 * t) * head_size / 0.2
+        centre = skin.outside(centre, radius + 0.006)
+        axis = (centre - prev).normalized() if prev is not None else Vector((0, 0.3, -1)).normalized()
+        rings.append(_ring(bm, centre, axis, radius))
+        prev = centre
+    for a, b in zip(rings, rings[1:]):
+        for i in range(len(a)):
+            bm.faces.new((a[i], a[(i + 1) % len(a)], b[(i + 1) % len(b)], b[i]))
+    tip = bm.verts.new(prev + (prev - rings[-2][0].co).normalized() * 0.0 + Vector((0, 0, -0.02)))
+    last = rings[-1]
+    for i in range(len(last)):
+        bm.faces.new((last[i], last[(i + 1) % len(last)], tip))
+
+
+def _bun(bm, skin, at, radius):
+    centre = skin.outside(at, radius * 0.75)
+    made = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=radius)
+    for v in made["verts"]:
+        v.co = skin.outside(v.co * Vector((1.0, 0.8, 0.85)) + centre, 0.002)

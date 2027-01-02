@@ -124,6 +124,35 @@ else:
           and "Body" in [n.get("name") for n in _gl["nodes"]], str([a.get("name") for a in _gl.get("animations", [])]))
     scene.frame_set(1)
 
+    # hair: grown from the head, every style valid, off the skin, on the head (long hair on the back too)
+    _hairs = [o for o in _hu.children if o.get("gla_part") == "Hair"]
+    check("Hair: Generate gives the chosen hair (Short), skinned to the head", len(_hairs) == 1 and _hairs[0]["gla_hair"] == 'SHORT'
+          and any(m.type == 'ARMATURE' and m.object == _hu for m in _hairs[0].modifiers), str([o.name for o in _hu.children]))
+    _skin_tree = addon.human_hair._Skin([_body])
+    _bad_styles = []
+    for _style in ('BUZZ', 'SHORT', 'BOB', 'LONG', 'PONYTAIL', 'BUN'):
+        scene.gla_human_hair = _style
+        bpy.context.view_layer.objects.active = _hu
+        bpy.ops.object.gla_human_hair()
+        _h = [o for o in _hu.children if o.get("gla_part") == "Hair"]
+        _m = _h[0].data.copy() if len(_h) == 1 else None
+        _inside = sum(1 for v in _h[0].data.vertices if (lambda r: r[0] is not None and (v.co - r[0]).dot(r[1]) < -0.001)(_skin_tree.tree.find_nearest(v.co))) if _h else -1
+        _groups = {g.name.split(":")[-1] for g in _h[0].vertex_groups} if _h else set()
+        if len(_h) != 1 or _m.validate(verbose=False, clean_customdata=False) or _inside or not _groups <= {"Head", "Neck", "Spine", "Spine1", "Spine2"} \
+                or ("Spine2" not in _groups) == (_style == 'LONG') and _style == 'LONG':
+            _bad_styles.append((_style, len(_h), _inside, sorted(_groups)))
+        if _m:
+            bpy.data.meshes.remove(_m)
+    check("Hair: every style is one valid mesh, nowhere inside the skin, only on head/neck/spine (long hair on the back)", not _bad_styles, str(_bad_styles))
+    _long = next(o for o in _hu.children if o.get("gla_part") == "Hair")
+    check("Hair: the colour is the strand texture's, one material per character", _long.data.materials[0].name == "GLA_Hair_" + _hu.name
+          and any(n.type == 'TEX_IMAGE' and n.image for n in _long.data.materials[0].node_tree.nodes))
+    scene.gla_human_hair = 'NONE'
+    bpy.ops.object.gla_human_hair()
+    check("Hair: Bald takes the hair away", not any(o.get("gla_part") == "Hair" for o in _hu.children))
+    scene.gla_human_hair = 'LONG'
+    bpy.ops.object.gla_human_hair()
+
     # segments: cut at the joints, every piece closed and still on the skeleton
     _faces = len(_body.data.polygons)
     scene.gla_human_segments, scene.gla_human_caps = '14', True
@@ -175,6 +204,8 @@ else:
     scene.gla_human_segments = '6'
     bpy.ops.object.gla_character()
     _hu = addon.find_character(bpy.context)
+    check("Segments: the hair stays and can be changed on a split body", any(o.get("gla_part") == "Hair" for o in _hu.children)
+          and bpy.ops.object.gla_human_hair() == {'FINISHED'})
     check("Segments: generating again brings the whole body back", any(o.get("gla_part") == "Body" for o in _hu.children)
           and not any(o.get("gla_segment") for o in bpy.data.objects))
 for _o in list(bpy.data.objects):

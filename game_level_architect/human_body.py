@@ -293,6 +293,9 @@ def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 
                 setattr(bone, attr, mean)
                 setattr(other, attr, mirrored(mean))
     for name, bone in bones.items():
+        if ":Left" not in name and ":Right" not in name:   # the spine, neck and head on the axis itself
+            bone.head.x = bone.tail.x = 0.0
+    for name, bone in bones.items():
         bone.align_roll(rolls[name])                     # MPFB's Mixamo twist, so the limbs bend the usual way
     bpy.ops.object.mode_set(mode='OBJECT')
 
