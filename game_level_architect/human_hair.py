@@ -65,6 +65,26 @@ class _Skin:
         return mix
 
 
+def cut_along(bm, value):
+    """Cuts the faces of `bm` along the line where `value` (a number per vertex, interpolated along the edges) is 0, so
+    a region {value >= 0} gets a smooth edge instead of the staircase of whole faces. The new vertices get interpolated
+    weights and UVs. -> `value` with the new vertices (0.0) in it."""
+    for v in value:
+        if abs(value[v]) < 1e-5:
+            value[v] = 1e-5
+    cut = set()
+    for edge in [e for e in bm.edges if (value[e.verts[0]] > 0) != (value[e.verts[1]] > 0)]:
+        a, b = edge.verts
+        _e, v = bmesh.utils.edge_split(edge, a, value[a] / (value[a] - value[b]))
+        value[v] = 0.0
+        cut.add(v)
+    for face in list(bm.faces):
+        on = [v for v in face.verts if v in cut]
+        if len(on) == 2 and not any(set(e.verts) == set(on) for e in face.edges):
+            bmesh.utils.face_split(face, on[0], on[1])
+    return value
+
+
 def _strand_image(name, colour, seed=0):
     """256 x 256 streaks along V: every column a slightly different shade, with a soft highlight band."""
     rng = np.random.default_rng(seed)
@@ -102,8 +122,9 @@ def _hair_material(name, colour, seed):
     return mat
 
 
-def _boundary_loop(faces):
-    """The longest closed loop of edges that belong to one face of `faces`, as an ordered list of BMVerts."""
+def _boundary_loop(faces, key=len):
+    """The closed loop of edges that belong to one face of `faces` scoring highest by `key` (the longest by default),
+    as an ordered list of BMVerts."""
     inside = set(faces)
     edges = [e for f in faces for e in f.edges if sum(1 for g in e.link_faces if g in inside) == 1]
     nxt = {}
@@ -124,7 +145,7 @@ def _boundary_loop(faces):
             prev, cur = cur, options[0]
             seen.add(cur)
             loop.append(cur)
-        if len(loop) > len(best):
+        if not best or key(loop) > key(best):
             best = loop
     return best
 
@@ -183,20 +204,7 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
     src = bmesh.new()
     src.from_mesh(head_piece.data)
     deform = src.verts.layers.deform.verify()
-    value = {v: scalp(v.co) for v in src.verts}
-    for v in value:
-        if abs(value[v]) < 1e-5:
-            value[v] = 1e-5
-    cut = set()
-    for edge in [e for e in src.edges if (value[e.verts[0]] > 0) != (value[e.verts[1]] > 0)]:
-        a, b = edge.verts
-        _e, v = bmesh.utils.edge_split(edge, a, value[a] / (value[a] - value[b]))
-        value[v] = 0.0
-        cut.add(v)
-    for face in list(src.faces):
-        on = [v for v in face.verts if v in cut]
-        if len(on) == 2 and not any(set(e.verts) == set(on) for e in face.edges):
-            bmesh.utils.face_split(face, on[0], on[1])
+    value = cut_along(src, {v: scalp(v.co) for v in src.verts})
     src.normal_update()
     scalp_faces = [f for f in src.faces if all(value.get(v, -1) >= 0 for v in f.verts)
                    and sum(v[deform].get(group.index, 0.0) for v in f.verts) / len(f.verts) > 0.3]

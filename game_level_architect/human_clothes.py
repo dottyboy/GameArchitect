@@ -1,0 +1,202 @@
+"""Clothes for the human body (human_body.py), made from the body itself, no AI and no cloth simulation.
+
+A garment is the part of the skin inside its lines (collar, sleeve ends, waist, hem, ankles; the character stands in
+T-pose, so the arms are simply beyond some |x| and the legs below some z), cut out along those lines so its edges are
+smooth, and lifted off the skin by the garment's thickness. The layers lie in order of thickness: underwear under the
+trousers, the trousers under the shirt, the shirt under the coat, the trousers inside the boots. A skirt and the tails of
+a coat fall from the waist like hair (see human_hair.py), kept off the legs. Every garment vertex takes the bone weights
+of the skin under it, so the clothes move exactly with the body; the falling parts follow the hips and both thighs.
+Everything is in the character's own (armature) space: it faces -Y, up is +Z.
+"""
+
+import math
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+from .human_hair import _Skin, _boundary_loop, cut_along
+
+TOP_ITEMS = (('NONE', "No top", ""), ('TSHIRT', "T-shirt", "Short sleeves"), ('SHIRT', "Shirt", "Long sleeves"),
+             ('COAT', "Coat", "Long sleeves, a high collar and tails to the knees"))
+BOTTOM_ITEMS = (('NONE', "No bottom", ""), ('UNDERWEAR', "Underwear", "Briefs"), ('SHORTS', "Shorts", "Above the knee"),
+                ('TROUSERS', "Trousers", "Down to the ankles"), ('SKIRT', "Skirt", "From the waist to below the knee"))
+FEET_ITEMS = (('NONE', "Barefoot", ""), ('SHOES', "Shoes", ""), ('BOOTS', "Boots", "Up the shin"))
+# thickness off the skin: the order of the layers
+_GAP = {'UNDERWEAR': 0.002, 'SHORTS': 0.006, 'TROUSERS': 0.006, 'SKIRT': 0.005, 'TSHIRT': 0.009, 'SHIRT': 0.009,
+        'COAT': 0.018, 'SHOES': 0.006, 'BOOTS': 0.012}
+
+
+def _landmarks(rig):
+    b = rig.data.bones
+    get = lambda n: b["mixamorig:" + n].head_local
+    return {"neck": get("Neck").z, "neck_y": get("Neck").y, "shoulder_x": get("LeftArm").x, "elbow_x": get("LeftForeArm").x,
+            "wrist_x": get("LeftHand").x, "hips": get("Hips").z, "upleg": get("LeftUpLeg").z, "knee": get("LeftLeg").z,
+            "ankle": get("LeftFoot").z}
+
+
+def _field(kind, m):
+    """The garment's region as a function of position: > 0 inside, piecewise linear so its edges can be cut where it is 0."""
+    def collar(co, drop):                                 # lower in front
+        return m["neck"] - drop - co.z - 0.35 * max(0.0, m["neck_y"] - co.y)
+
+    if kind in ('TSHIRT', 'SHIRT', 'COAT'):
+        sleeve = {'TSHIRT': m["shoulder_x"] + 0.45 * (m["elbow_x"] - m["shoulder_x"]),
+                  'SHIRT': m["wrist_x"] - 0.015, 'COAT': m["wrist_x"] - 0.03}[kind]
+        hem = m["upleg"] + (0.0 if kind == 'COAT' else -0.02)
+        drop = -0.015 if kind == 'COAT' else 0.012
+        return lambda co: min(collar(co, drop), sleeve - abs(co.x), co.z - hem)
+    if kind in ('TROUSERS', 'SHORTS', 'UNDERWEAR'):
+        top = m["hips"] + (0.04 if kind != 'UNDERWEAR' else 0.0)
+        low = {'TROUSERS': m["ankle"] + 0.04, 'SHORTS': m["knee"] + 0.1, 'UNDERWEAR': m["upleg"] - 0.1}[kind]
+        return lambda co: min(top - co.z, co.z - low)
+    if kind == 'SKIRT':
+        return lambda co: min(m["hips"] + 0.05 - co.z, co.z - (m["upleg"] - 0.02))
+    if kind in ('SHOES', 'BOOTS'):
+        top = m["ankle"] + 0.015 if kind == 'SHOES' else m["knee"] - 0.12
+        return lambda co: top - co.z
+    raise ValueError(kind)
+
+
+def _cloth_material(name, colour):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = False                      # one layer of cloth: its inside shows at the openings
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = tuple(colour) + (1.0,)
+        bsdf.inputs["Roughness"].default_value = 0.85
+    mat.diffuse_color = tuple(colour) + (1.0,)
+    return mat
+
+
+def _body_bmesh(pieces):
+    """The whole skin (all pieces of a split body joined, the caps left out) with its bone weights by name."""
+    bm = bmesh.new()
+    names = {g.index: g.name for g in pieces[0].vertex_groups}
+    for piece in pieces:
+        bm.from_mesh(piece.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index > 0], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.normal_update()
+    return bm, names
+
+
+def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None):
+    bm, names = _body_bmesh(pieces)
+    deform = bm.verts.layers.deform.verify()
+    inside = _field(kind, m)
+    value = cut_along(bm, {v: inside(v.co) for v in bm.verts})
+    bm.normal_update()
+    keep = [f for f in bm.faces if all(value.get(v, -1.0) >= 0.0 for v in f.verts)]
+    if not keep:
+        bm.free()
+        return None
+    gap = _GAP[kind]
+    out = bmesh.new()
+    out_deform = out.verts.layers.deform.verify()
+    made = {}
+    for face in keep:
+        for v in face.verts:
+            if v not in made:
+                nv = out.verts.new(skin.outside(v.co + v.normal * gap, gap * 0.8))
+                for gi, w in v[deform].items():
+                    nv[out_deform][gi] = w
+                made[v] = nv
+    for face in keep:
+        out.faces.new([made[v] for v in face.verts])
+    if kind in ('SHOES', 'BOOTS'):
+        # a shoe is one shape around the foot, not five toes: the hull of each foot, open at the top, lifted off it
+        top_z = max(v.co.z for v in out.verts)
+        for side in (1.0, -1.0):
+            verts = [v for v in out.verts if v.co.x * side > 0]
+            if len(verts) < 4:
+                continue
+            for f in {f for v in verts for f in v.link_faces}:
+                out.faces.remove(f)
+            hull = bmesh.ops.convex_hull(out, input=verts)
+            unused = [g for g in hull.get("geom_interior", []) + hull.get("geom_unused", []) if isinstance(g, bmesh.types.BMVert)]
+            bmesh.ops.delete(out, geom=unused, context='VERTS')
+        bmesh.ops.delete(out, geom=[f for f in out.faces if all(v.co.z > top_z - 0.004 for v in f.verts)], context='FACES')
+        bmesh.ops.delete(out, geom=[e for e in out.edges if not e.link_faces], context='EDGES')
+        bmesh.ops.delete(out, geom=[v for v in out.verts if not v.link_faces], context='VERTS')
+        bmesh.ops.recalc_face_normals(out, faces=out.faces)
+        out.normal_update()
+        for nv in out.verts:
+            nv.co = nv.co + nv.normal * gap
+            nv.co.z = max(nv.co.z, -0.004)               # a flat sole, just under the floor line
+    loop = _boundary_loop(keep, key=lambda vs: -sum(v.co.z for v in vs) / len(vs)) if falls_to is not None else []   # the lowest
+    bm.free()
+
+    if falls_to is not None and loop:
+        # the lowest loop around the hips: a skirt (or coat tails) falls from it, flaring, off the legs
+        low = [v for v in loop]
+        rows = 10
+        by_name = {n: i for i, n in names.items()}
+        hips, left, right = (by_name.get("mixamorig:" + n) for n in ("Hips", "LeftUpLeg", "RightUpLeg"))
+        centre_y = sum(made[v].co.y for v in low) / len(low)
+        columns = []
+        for v in low:
+            start = made[v].co.copy()
+            out_dir = Vector((start.x, start.y - centre_y, 0.0))
+            out_dir = out_dir.normalized() if out_dir.length > 1e-6 else Vector((0, 1, 0))
+            column = [made[v]]
+            for k in range(1, rows + 1):
+                t = k / rows
+                p = Vector((start.x, start.y, start.z + (falls_to - start.z) * t)) + out_dir * (0.09 * t)
+                nv = out.verts.new(skin.outside(p, gap + 0.01))
+                if None not in (hips, left, right):
+                    nv[out_deform][hips] = 1.0 - 0.6 * t
+                    nv[out_deform][left] = 0.3 * t
+                    nv[out_deform][right] = 0.3 * t
+                column.append(nv)
+            columns.append(column)
+        for i in range(len(columns)):
+            a, b = columns[i], columns[(i + 1) % len(columns)]
+            for k in range(rows):
+                out.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+
+    bmesh.ops.recalc_face_normals(out, faces=out.faces)
+    name = "Cloth_" + kind.title()
+    mesh = bpy.data.meshes.new(name)
+    out.to_mesh(mesh)
+    out.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mesh.materials.append(_cloth_material("GLA_%s_%s" % (name, rig.name), colour))
+    obj = bpy.data.objects.new(name, mesh)
+    obj["gla_part"] = name
+    obj["gla_cloth"] = kind
+    for collection in rig.users_collection:
+        collection.objects.link(obj)
+    obj.parent = rig
+    obj.matrix_parent_inverse = pieces[0].matrix_parent_inverse.copy()
+    for gi in sorted(names):
+        obj.vertex_groups.new(name=names[gi])
+    obj.modifiers.new("Armature", 'ARMATURE').object = rig
+    return obj
+
+
+def dress(context, rig, top='NONE', bottom='NONE', feet='NONE', colours=None):
+    """Replaces the character's clothes. `colours`: {'top', 'bottom', 'feet'} (linear RGB). -> the garments made."""
+    colours = colours or {}
+    for child in list(rig.children):
+        if str(child.get("gla_part", "")).startswith("Cloth_"):
+            bpy.data.objects.remove(child, do_unlink=True)
+    pieces = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Body")]
+    if not pieces:
+        raise ValueError("Clothes need a human body (Body: Human (MPFB))")
+    skin = _Skin(pieces)
+    m = _landmarks(rig)
+    made = []
+    for kind, slot, falls in ((bottom, 'bottom', m["knee"] - 0.08 if bottom == 'SKIRT' else None),
+                              (feet, 'feet', None),
+                              (top, 'top', m["knee"] + 0.02 if top == 'COAT' else None)):
+        if kind == 'NONE':
+            continue
+        obj = _garment(context, rig, pieces, skin, kind, colours.get(slot, (0.2, 0.2, 0.25)), m, falls)
+        if obj is not None:
+            made.append(obj)
+    context.view_layer.update()
+    return made

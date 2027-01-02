@@ -153,6 +153,35 @@ else:
     scene.gla_human_hair = 'LONG'
     bpy.ops.object.gla_human_hair()
 
+    # clothes: every garment valid, off the skin, in layers, moving with the body
+    _cl = [o for o in _hu.children if str(o.get("gla_part", "")).startswith("Cloth_")]
+    check("Clothes: Generate dresses the character (T-shirt, trousers, shoes by default)", sorted(o["gla_cloth"] for o in _cl) == ['SHOES', 'TROUSERS', 'TSHIRT'],
+          str([o.name for o in _cl]))
+    _bad_cl = []
+    for _top, _bottom, _feet in (('SHIRT', 'SKIRT', 'BOOTS'), ('COAT', 'UNDERWEAR', 'NONE'), ('NONE', 'SHORTS', 'SHOES')):
+        scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet = _top, _bottom, _feet
+        bpy.context.view_layer.objects.active = _hu
+        bpy.ops.object.gla_human_dress()
+        _cl = [o for o in _hu.children if str(o.get("gla_part", "")).startswith("Cloth_")]
+        _want = sorted(k for k in (_top, _bottom, _feet) if k != 'NONE')
+        for _o in _cl:
+            _m = _o.data.copy()
+            _inside = sum(1 for v in _o.data.vertices if (lambda r: r[0] is not None and (v.co - r[0]).dot(r[1]) < -0.001)(_skin_tree.tree.find_nearest(v.co)))
+            if _m.validate(verbose=False, clean_customdata=False) or _inside or not any(m.type == 'ARMATURE' for m in _o.modifiers):
+                _bad_cl.append((_o.name, _inside))
+            bpy.data.meshes.remove(_m)
+        if sorted(o["gla_cloth"] for o in _cl) != _want:
+            _bad_cl.append(("missing", _want, [o.name for o in _cl]))
+        if _top == 'COAT':
+            _coat = next(o for o in _cl if o.get("gla_cloth") == 'COAT')
+            _coat_low = min(v.co.z for v in _coat.data.vertices)
+            _coat_groups = {g.name for g in _coat.vertex_groups}
+    check("Clothes: shirt/skirt/boots, coat/underwear, shorts/shoes: each garment valid, skinned, nowhere inside the skin", not _bad_cl, str(_bad_cl))
+    check("Clothes: the coat's tails fall to the knees and follow the hips and thighs", _coat_low < _hu.data.bones["mixamorig:LeftLeg"].head_local.z + 0.05
+          and {"mixamorig:Hips", "mixamorig:LeftUpLeg", "mixamorig:RightUpLeg"} <= _coat_groups)
+    scene.gla_human_top, scene.gla_human_bottom, scene.gla_human_feet = 'TSHIRT', 'TROUSERS', 'SHOES'
+    bpy.ops.object.gla_human_dress()
+
     # segments: cut at the joints, every piece closed and still on the skeleton
     _faces = len(_body.data.polygons)
     scene.gla_human_segments, scene.gla_human_caps = '14', True
@@ -206,6 +235,8 @@ else:
     _hu = addon.find_character(bpy.context)
     check("Segments: the hair stays and can be changed on a split body", any(o.get("gla_part") == "Hair" for o in _hu.children)
           and bpy.ops.object.gla_human_hair() == {'FINISHED'})
+    check("Segments: clothes can be put on a split body", bpy.ops.object.gla_human_dress() == {'FINISHED'}
+          and len([o for o in _hu.children if o.get("gla_cloth")]) == 3)
     check("Segments: generating again brings the whole body back", any(o.get("gla_part") == "Body" for o in _hu.children)
           and not any(o.get("gla_segment") for o in bpy.data.objects))
 for _o in list(bpy.data.objects):
