@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.82.0 — human body with hair and clothes
 
 - **Human body for the Humanoid generator**: **Body: Human (MPFB)** makes one skinned human body with eyes, from the free MPFB extension's sliders (gender, age, muscle, weight, height, proportions, cup size, firmness), on the same Mixamo skeleton in T-pose as the action figure, so the animation libraries and the export work on it unchanged. The joints are placed in the body (ball of the foot, collarbones, finger joints inside, continuous chains, exact symmetry), adapted from our own character tool; MPFB is not shipped with the add-on, the panel says where to get it. The action figure stays as the other body.
 - **Hair** for the human body: buzz cut, short, bob, long, ponytail, bun or bald, in any colour; grown from the head (a cap above a smooth hairline, falling hair off the skin), skinned to the head and, for long hair, the spine; a strand texture per character.
 - **Clothes** for the human body: T-shirt, shirt or coat; underwear, shorts, trousers or skirt; shoes or boots, each in its colour. Made from the body (the skin inside the garment's lines, cut smoothly and lifted off in layers), skinned like the skin under them; a skirt and coat tails fall from the waist.
+- **Tests**: the Export .glb check writes into a private temporary folder instead of a `mktemp` name (GitHub code scanning: insecure temporary file).
 - **Split into Segments** for the human body: 6, 10 or 14 pieces cut at the joints along the line where the limb's bones and the rest weigh the same, closed with caps, each piece still skinned to the skeleton (animations and export unchanged).
 
 ## 0.81.0 — drivable vehicles, hovercraft and boats in Godot; ready to be an extension
