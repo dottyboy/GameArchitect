@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.82.1 — human body polished after trying every animation
 
 - **Human body, polished after trying all 116 clips of a Mixamo library on dressed men and women** (no reversed knees, no hand in the trunk, nothing under the floor, every bone following the source):
   - **Boots** are a shaft that follows the calf and ankle on a shoe-shaped foot, no longer one block around the shin and foot.
