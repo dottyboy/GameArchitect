@@ -2,7 +2,7 @@
 
 For Godot 4.4 or newer.
 
-1. Copy `addons/gla_import` into your project's `addons` folder and enable **Game Architect Import** under *Project > Project Settings > Plugins*.
+1. Download `gla_import_godot.zip` from the [Releases page](https://github.com/dottyboy/GameArchitect/releases/latest) and unzip it into your project's folder, which puts it into `addons/gla_import` (or copy that folder from this repository), and enable **Game Architect Import** under *Project > Project Settings > Plugins*.
 2. In Blender, **Export** mode: **Export Game Package** with *Godot collision* on. Put the `.glb`, `.json` and textures into a folder of your project and let Godot import them.
 3. *Project > Tools > Import Game Architect package...*, pick the `.json`. You get `<name>.tscn` next to it: geometry with collision, a baked navmesh, spawn, exit, enemy, loot and key markers, locked doors and torch lights.
 

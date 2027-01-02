@@ -117,6 +117,20 @@ echo ""
 echo "Built: $ZIP_PATH ($size)"
 echo "Version: $version"
 
+# The Godot addon as a zip of its own, laid out like Godot's asset library wants it: unzip into a project's root and
+# addons/gla_import/ is there (with its README and the licence).
+GODOT_ZIP="$DIST_DIR/gla_import_godot.zip"
+rm -f "$GODOT_ZIP"
+GODOT_TMP="$(mktemp -d)"
+mkdir -p "$GODOT_TMP/addons"
+cp -r "$SCRIPT_DIR/godot/addons/gla_import" "$GODOT_TMP/addons/"
+rm -f "$GODOT_TMP"/addons/gla_import/*.uid
+cp "$SCRIPT_DIR/godot/README.md" "$GODOT_TMP/addons/gla_import/README.md"
+cp "$SRC_LICENSE" "$GODOT_TMP/addons/gla_import/LICENSE"
+(cd "$GODOT_TMP" && zip -rq "$GODOT_ZIP" addons)
+rm -rf "$GODOT_TMP"
+echo "Built: $GODOT_ZIP ($(du -h "$GODOT_ZIP" | cut -f1)), the Godot addon"
+
 # The extension build (Blender 4.2+): the same files plus blender_manifest.toml, at the zip's root, built and checked
 # by Blender itself. Kept apart from the ordinary zip: someone with the add-on installed the old way would otherwise
 # get it twice. Set BLENDER to a Blender binary; without one the extension zip is skipped.

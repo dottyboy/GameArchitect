@@ -4,7 +4,11 @@ Internal dev-facing doc: what's built, what's known-broken, what's next. Not for
 (see `dist/README.md` for that). Source of truth for the addon's actual behavior is always
 the `game_level_architect/` package — this file can drift out of date; the code can't.
 
-Current version: **0.87.0** (see `bl_info` in `game_level_architect/__init__.py`).
+Current version: **0.87.0**
+
+Releases carry two files: `dist/game_level_architect.zip` (the Blender add-on) and `dist/gla_import_godot.zip` (the Godot
+addon, `addons/gla_import/` with its README and the licence), both made by `build_package.sh`:
+`gh release create vX dist/game_level_architect.zip dist/gla_import_godot.zip ...`. (see `bl_info` in `game_level_architect/__init__.py`).
 
 ## Code layout
 
