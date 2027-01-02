@@ -27,6 +27,14 @@ _GAP = {'UNDERWEAR': 0.002, 'SHORTS': 0.006, 'TROUSERS': 0.006, 'SKIRT': 0.005, 
         'COAT': 0.018, 'SHOES': 0.005, 'BOOT_FOOT': 0.007, 'BOOT_SHAFT': 0.011}
 
 
+_LEGS = ("Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg")
+
+
+def _smooth(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
 def _landmarks(rig):
     b = rig.data.bones
     get = lambda n: b["mixamorig:" + n].head_local
@@ -229,16 +237,32 @@ def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None, tucked=
             column = [made[v]]
             for k in range(1, rows + 1):
                 t = k / rows
-                p = Vector((start.x, start.y, start.z + (falls_to - start.z) * t)) + out_dir * (0.09 * t)
+                p = Vector((start.x, start.y, start.z + (falls_to - start.z) * t)) + out_dir * ((0.13 if kind == 'SKIRT' else 0.09) * t)
                 nv = out.verts.new(skin.outside(p, gap + 0.01))
                 if None not in (hips, left, right):
                     # the front follows the thighs, the back mostly the hips (so sitting does not blow it out
                     # behind), each side more its own thigh (+X is the left)
+                    # the front follows the thighs from the top on (or a raised thigh goes through it), almost wholly at
+                    # the hem, and each half mostly its own leg
                     front = max(0.0, -out_dir.y)
-                    share = t * (0.15 + 0.5 * front)
-                    nv[out_deform][hips] = 1.0 - share
-                    nv[out_deform][left] = share * (0.5 + 0.5 * out_dir.x)
-                    nv[out_deform][right] = share * (0.5 - 0.5 * out_dir.x)
+                    share = (0.25 + 0.75 * t) * (0.15 + 0.8 * front)
+                    own = max(0.0, min(1.0, 0.5 + 0.9 * out_dir.x))
+                    mix = {hips: 1.0 - share, left: share * own, right: share * (1.0 - own)}
+                    # cloth close to a leg goes with that leg (a raised thigh cannot go through it, a seated lap
+                    # carries the front); away from the legs the blend of the hips and both thighs above
+                    at, _n, _i, dist = skin.tree.find_nearest(nv.co)
+                    if at is not None:
+                        near = {by_name[n]: w for n, w in skin.weights_near(nv.co).items()
+                                if n.split(":")[-1] in _LEGS and n in by_name}
+                        total = sum(near.values())
+                        if total > 0.05:
+                            follow = 1.0 - _smooth(0.04, 0.22, dist)
+                            mix = {g: mix.get(g, 0.0) * (1.0 - follow) for g in set(mix) | set(near)}
+                            for g, w in near.items():
+                                mix[g] += follow * w / total
+                    for g, w in mix.items():
+                        if w > 0.005:
+                            nv[out_deform][g] = w
                 column.append(nv)
             columns.append(column)
         for i in range(len(columns)):

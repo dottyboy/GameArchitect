@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Skirts and coat tails follow the legs they touch**: cloth near a leg goes with that thigh or shin, cloth away from the legs with the blend of the hips and thighs, so a stepping or raised thigh no longer comes through the front (seen in Godot in the walk and run). Sitting still leaves the middle of a skirt's front hanging open: rigid cloth has its limits.
+- `tools/godot_human_check/` exports two dressed humans with animations and checks them in Godot (alpha-scissor hair and brows, eyes in the head, animations) and saves frames.
+
 ## 0.85.0 — eye colours, very long hair, softer eyebrows, long hair from behind
 
 - **Eye colour** for the human body: brown, hazel, green, blue, grey or dark, set with Generate or changed afterwards (each character has its own iris material).
