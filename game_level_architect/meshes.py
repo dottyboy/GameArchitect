@@ -1543,6 +1543,70 @@ def _build_door_mesh(
     return mesh
 
 
+def _door_panel_object(name, panel_width, panel_height, panel_thickness, door_material, uv_tile_size):
+    """One door panel (a slab with a handle near its free edge) as a new Object, its hinge edge at the local origin,
+    its width along local +X. Not linked anywhere."""
+    half_t = panel_thickness / 2.0
+
+    # Same 8-vert/face winding as this file's other add_box helpers
+    # (verified correct against real evaluated geometry there; reused
+    # verbatim here rather than re-derived), just written out directly
+    # since this is a single standalone box per call, not accumulated
+    # into a shared verts/faces list like the frame builders use.
+    verts = [
+        (0.0, -half_t, 0.0), (panel_width, -half_t, 0.0), (panel_width, half_t, 0.0), (0.0, half_t, 0.0),
+        (0.0, -half_t, panel_height), (panel_width, -half_t, panel_height),
+        (panel_width, half_t, panel_height), (0.0, half_t, panel_height),
+    ]
+    faces = [
+        (3, 2, 1, 0),  # bottom -- always visible on a panel, unlike a floor-touching post
+        (4, 5, 6, 7),  # top
+        (5, 4, 0, 1),
+        (6, 5, 1, 2),
+        (7, 6, 2, 3),
+        (4, 7, 3, 0),
+    ]
+    # a handle near the free edge, through the panel so it shows on both faces
+    if panel_width > 0.3:
+        hx0, hx1 = panel_width - 0.14, panel_width - 0.06
+        hy = half_t + 0.045
+        hz0, hz1 = panel_height * 0.44, panel_height * 0.44 + 0.08
+        base = len(verts)
+        verts += [(hx0, -hy, hz0), (hx1, -hy, hz0), (hx1, hy, hz0), (hx0, hy, hz0),
+                  (hx0, -hy, hz1), (hx1, -hy, hz1), (hx1, hy, hz1), (hx0, hy, hz1)]
+        faces += [tuple(base + k for k in f) for f in ((3, 2, 1, 0), (4, 5, 6, 7), (5, 4, 0, 1), (6, 5, 1, 2), (7, 6, 2, 3), (4, 7, 3, 0))]
+
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    mesh.materials.append(door_material)
+    _add_planar_uv_map(mesh, uv_tile_size)
+
+    return bpy.data.objects.new(name, mesh)
+
+
+def _build_round_door_panels(chords, door_height, frame_thickness, door_material, name_prefix,
+                             panel_clearance=0.04, panel_thickness_scale=0.4, uv_tile_size=1.0, open_angle=0.0):
+    """Door panels for the doorways of Round rooms: `chords` are ((x0, y0), (x1, y1), z0) openings of the wall ring, as
+    _build_round_room_doors_mesh frames them. Each panel hinges on the first end, inside the frame post, turned along the
+    chord (plus `open_angle`). Returns the new Objects, not linked."""
+    created = []
+    for i, ((x0, y0), (x1, y1), z0) in enumerate(chords):
+        length = math.hypot(x1 - x0, y1 - y0)
+        panel_width = length - 2.0 * (frame_thickness + panel_clearance)
+        if panel_width <= 0.01:
+            continue
+        tx, ty = (x1 - x0) / length, (y1 - y0) / length
+        inset = frame_thickness + panel_clearance
+        obj = _door_panel_object(f"{name_prefix}_{i:03d}", panel_width, max(0.01, door_height - panel_clearance),
+                                 frame_thickness * panel_thickness_scale, door_material, uv_tile_size)
+        obj.location = (x0 + tx * inset, y0 + ty * inset, z0)
+        obj.rotation_euler = (0.0, 0.0, math.atan2(ty, tx) + open_angle)
+        obj["gla_open_angle"] = open_angle
+        created.append(obj)
+    return created
+
+
 def _build_door_panels(
     doorway_records, door_height, frame_thickness, door_material, name_prefix,
     panel_clearance=0.04, panel_thickness_scale=0.4, uv_tile_size=1.0, open_angle=0.0,
@@ -1582,45 +1646,8 @@ def _build_door_panels(
         panel_width = span - 2.0 * (frame_thickness + panel_clearance)
         if panel_width <= 0.01:
             continue
-        panel_height = max(0.01, door_height - panel_clearance)
-        panel_thickness = frame_thickness * panel_thickness_scale
-        half_t = panel_thickness / 2.0
-
-        # Same 8-vert/face winding as this file's other add_box helpers
-        # (verified correct against real evaluated geometry there; reused
-        # verbatim here rather than re-derived), just written out directly
-        # since this is a single standalone box per call, not accumulated
-        # into a shared verts/faces list like the frame builders use.
-        verts = [
-            (0.0, -half_t, 0.0), (panel_width, -half_t, 0.0), (panel_width, half_t, 0.0), (0.0, half_t, 0.0),
-            (0.0, -half_t, panel_height), (panel_width, -half_t, panel_height),
-            (panel_width, half_t, panel_height), (0.0, half_t, panel_height),
-        ]
-        faces = [
-            (3, 2, 1, 0),  # bottom -- always visible on a panel, unlike a floor-touching post
-            (4, 5, 6, 7),  # top
-            (5, 4, 0, 1),
-            (6, 5, 1, 2),
-            (7, 6, 2, 3),
-            (4, 7, 3, 0),
-        ]
-        # a handle near the free edge, through the panel so it shows on both faces
-        if panel_width > 0.3:
-            hx0, hx1 = panel_width - 0.14, panel_width - 0.06
-            hy = half_t + 0.045
-            hz0, hz1 = panel_height * 0.44, panel_height * 0.44 + 0.08
-            base = len(verts)
-            verts += [(hx0, -hy, hz0), (hx1, -hy, hz0), (hx1, hy, hz0), (hx0, hy, hz0),
-                      (hx0, -hy, hz1), (hx1, -hy, hz1), (hx1, hy, hz1), (hx0, hy, hz1)]
-            faces += [tuple(base + k for k in f) for f in ((3, 2, 1, 0), (4, 5, 6, 7), (5, 4, 0, 1), (6, 5, 1, 2), (7, 6, 2, 3), (4, 7, 3, 0))]
-
-        mesh = bpy.data.meshes.new(f"{name_prefix}_{i:03d}_Mesh")
-        mesh.from_pydata(verts, [], faces)
-        mesh.update()
-        mesh.materials.append(door_material)
-        _add_planar_uv_map(mesh, uv_tile_size)
-
-        obj = bpy.data.objects.new(f"{name_prefix}_{i:03d}", mesh)
+        obj = _door_panel_object(f"{name_prefix}_{i:03d}", panel_width, max(0.01, door_height - panel_clearance),
+                                 frame_thickness * panel_thickness_scale, door_material, uv_tile_size)
         if rec['axis'] == 'X':
             obj.location = (rec['center'], rec['span_min'], rec['z0'])
             obj.rotation_euler = (0.0, 0.0, math.radians(90.0) + open_angle)
@@ -1710,7 +1737,7 @@ def _try_setup_hinge_physics(context, obj):
 def _build_round_room_doors_mesh(
     room_meta, room_id_grid, walkable_cells, tile_size, level_height, door_height,
     frame_thickness, room_shape_sides, z_offsets, door_style, arch_height, name,
-    uv_tile_size=1.0,
+    uv_tile_size=1.0, panel_chords=None,
 ):
     """A door frame for every Round room's real doorway opening, oriented
     along that opening's own actual rim edge instead of forced to a
@@ -1871,6 +1898,8 @@ def _build_round_room_doors_mesh(
             tx, ty = (x1e - x0e) / length, (y1e - y0e) / length
             ecx, ecy = (x0e + x1e) / 2.0, (y0e + y1e) / 2.0
             half_span = length / 2.0
+            if panel_chords is not None:
+                panel_chords.append(((x0e, y0e), (x1e, y1e), z0))
 
             near_a, near_b = -half_span, -half_span + frame_thickness
             far_b, far_a = half_span, half_span - frame_thickness

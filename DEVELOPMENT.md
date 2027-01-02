@@ -1129,8 +1129,8 @@ Roughly ordered by how directly they build on what already exists:
       **Generate Door Panels** makes one panel object per ordinary doorway (`_build_door_panels`, fed by the
       same `_find_ordinary_doorways` as the frames), hinged on its span_min edge with the object origin as
       the hinge, optional UPBGE hinge physics; terrace-city houses have `Door_Panel_NNN` leaves too. Pathing
-      stays frame-based. Still not done: a closed / ajar / open angle option, round-room doorways (skipped),
-      and any detail on the panel (it is a plain slab).
+      stays frame-based. 2027-01-02: **Open** angle, a handle and panels in Round rooms (`_build_round_door_panels`, fed by the ring's
+      own opening chords) were added.
 - [x] **Props / decoration scattering — done, see §2.** Shipped as `OBJECT_OT_GenerateLevelProps`
       (Step 5): wall-mounted torches (baked mesh + real Point lights) and per-room crate/barrel/
       cone decoration. This entry was stale — left unchecked after the feature actually landed.

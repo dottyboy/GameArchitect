@@ -27,7 +27,7 @@ from .scene import (
 )
 from .meshes import (
     _add_corner_rounding_modifier, _add_viewport_color_attribute, _build_door_mesh,
-    _build_door_panels, _build_masonry_wall_mesh, _build_ramp_mesh, _build_round_room_doors_mesh,
+    _build_door_panels, _build_round_door_panels, _build_masonry_wall_mesh, _build_ramp_mesh, _build_round_room_doors_mesh,
     _build_round_room_masonry_mesh, _build_round_room_walls_mesh, _build_stair_mesh,
     _build_wall_mesh, _build_window_mesh, _find_ordinary_doorways, _pick_window_edges,
     _prop_inside_ring, _read_stair_runs, _ring_torch_mount, _round_ring_inner_ellipse,
@@ -481,17 +481,30 @@ class OBJECT_OT_GenerateLevelDoors(bpy.types.Operator):
                             panel_warnings.append(warning)
             return panels
 
+        round_panels = []
+
         def _add_round_doors(name, meta_for_floor):
-            if scene.wfc_round_wall_style == 'MASONRY':
-                return None  # the masonry ring carries its own arched/flat stone frames
+            chords = []
             round_mesh_data = _build_round_room_doors_mesh(
                 meta_for_floor, room_ids, walkable_cells, tile_size, level_height,
                 scene.wfc_door_height, scene.wfc_door_frame_thickness, scene.wfc_room_shape_sides,
                 z_offsets, scene.wfc_door_style, scene.wfc_door_arch_height, name,
-                uv_tile_size=door_uv,
+                uv_tile_size=door_uv, panel_chords=chords,
             )
-            if not round_mesh_data.vertices:
-                bpy.data.meshes.remove(round_mesh_data)
+            if scene.wfc_generate_door_panels and chords:
+                panels = _build_round_door_panels(chords, scene.wfc_door_height, scene.wfc_door_frame_thickness, panel_material,
+                                                  name + "_Panel", uv_tile_size=scene.wfc_uv_tile_size, open_angle=scene.wfc_door_panel_angle)
+                if panels:
+                    panels_collection = _get_or_create_collection(DOOR_PANELS_COLLECTION_NAME, context.collection)
+                    for panel_obj in panels:
+                        panels_collection.objects.link(panel_obj)
+                        if scene.wfc_upbge_hinge_physics:
+                            warning = _try_setup_hinge_physics(context, panel_obj)
+                            if warning:
+                                panel_warnings.append(warning)
+                    round_panels.extend(panels)
+            if scene.wfc_round_wall_style == 'MASONRY' or not round_mesh_data.vertices:
+                bpy.data.meshes.remove(round_mesh_data)   # the masonry ring carries its own arched/flat stone frames
                 return None
             round_obj = bpy.data.objects.new(name, round_mesh_data)
             context.collection.objects.link(round_obj)
@@ -560,6 +573,7 @@ class OBJECT_OT_GenerateLevelDoors(bpy.types.Operator):
             if round_obj is not None:
                 created.append(round_obj)
 
+        created.extend(round_panels)
         if not created:
             self.report({'WARNING'}, "No doorways found -- every walkable boundary shares a room_id.")
             return {'CANCELLED'}

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Door panels**: **Open** (Stairs & Doors tab) stands the panels open on their hinges, from closed to 100 degrees, so a level no longer looks shut; each panel keeps its angle (`gla_open_angle`) so a game knows where closed is. Panels have a handle.
+- **Door panels**: **Open** (Stairs & Doors tab) stands the panels open on their hinges, from closed to 100 degrees, so a level no longer looks shut; each panel keeps its angle (`gla_open_angle`) so a game knows where closed is. Panels have a handle. **Round rooms** get door panels too (they had none), hinged inside the ring's opening and turned along the wall, with masonry and classic rings alike.
 
 ## 0.78.0 — live vehicle editing, bridges in every world
 
