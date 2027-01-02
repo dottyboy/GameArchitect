@@ -18,5 +18,9 @@ The nodes are ordinary ones in groups `gla_player_spawn`, `gla_exit`, `gla_enemy
 - `Body` / `Hull` is the collision box, set on the axles so that the wheels meet the ground. The mass comes from its size, the centre of mass sits at axle height.
 - `drive(throttle, steer, brake)` each physics frame from your own code (steer positive is left), or tick **Player Controlled** for the arrow keys and ui_accept as the brake. *Engine Power*, *Top Speed* and *Max Steer Degrees* are in the inspector.
 
-A vehicle with no wheels (a walker, a hover pad, a boat) gets its box and mass but does not drive; `drive_kind` is then empty.
+- **Hovercraft** (levitators `Hover_*`, no wheels): each pad holds the height it has in the model (or *Hover Height*) over the ground, and over the water when *Hover Over Water* is on. It slides a little in the turns and turns on the spot.
+- **Boats** (`Float_*`, `Screw_*`, `Sail_*`, or a propeller without wings, no wheels): they float on *Water Level* (a global Y; the water itself is yours, any mesh at that height), sit in it up to their waterline, hold their course and turn with the rudder, better when faster. A seaplane floats on its floats, a submarine on the surface.
+- *Vehicle Kind* overrides what the names say, e.g. *Hover* for a body with no pads (its corners lift it).
+
+A vehicle with nothing to move on (a walker, a helicopter) gets its box and mass but does not drive; `drive_kind` is then empty.
 

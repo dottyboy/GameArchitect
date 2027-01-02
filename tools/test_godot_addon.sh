@@ -20,7 +20,7 @@ g.export_vehicle(bpy.context, g.build_vehicle(bpy.context, 'TANK'), "$WORK/tank.
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 g.export_vehicle(bpy.context, g.build_vehicle(bpy.context, 'CAR'), "$WORK/drive_car.glb")
-for preset in ('SEDAN', 'V_TANK', 'TRUCKCAB'):                   # drawn vehicles, as Export .glb writes them
+for preset in ('SEDAN', 'V_TANK', 'TRUCKCAB', 'AIRBOAT', 'SEAPLANE', 'SUB', 'FUTURE', 'WALKER'):                   # drawn vehicles, as Export .glb writes them
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     bpy.context.scene.gla_skel_preset = preset

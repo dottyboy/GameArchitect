@@ -30,6 +30,8 @@ func _initialize() -> void:
 	# the map is built in the background (Godot 4.7): wait until it knows the floor under the spawn, not a fixed number of frames
 	for i: int in 180:
 		await process_frame
+		if NavigationServer3D.map_get_iteration_id(map) == 0:
+			continue
 		var near: Vector3 = NavigationServer3D.map_get_closest_point(map, spawn)
 		if Vector2(near.x - spawn.x, near.z - spawn.z).length() < 1.0:
 			break
@@ -109,4 +111,56 @@ func _drive_tests() -> void:
 		check(glb + ": turns left (%s)" % ("front wheels" if kind == "wheeled" else "tracks, on the spot"), turned > 0.3 and car.global_basis.y.y > 0.9,
 				"%.2f rad" % turned)
 		car.queue_free()
+		await physics_frame
+	# boats on open water far from the ground (water at y = 0), the hovercraft on the ground and then out over the water
+	for glb: String in ["drive_airboat", "drive_seaplane", "drive_sub", "drive_future", "drive_walker"]:
+		var error: String = vehicle_script.save_scene("res://%s.glb" % glb, "res://%s.tscn" % glb)
+		var craft: VehicleBody3D = (load("res://%s.tscn" % glb) as PackedScene).instantiate()
+		var hover: bool = glb == "drive_future"
+		craft.position = Vector3(0, 0.5, 0) if hover else Vector3(1000, 0.5, 0)
+		root.add_child(craft)
+		var kind: String = craft.drive_kind
+		if glb == "drive_walker":
+			check("walker: nothing to drive on, so no drive kind (it still stands as a body)", error == "" and kind == "", kind)
+			craft.queue_free()
+			continue
+		check(glb + ": recognised as a " + ("hovercraft" if hover else "boat"), error == "" and kind == ("hover" if hover else "boat"), kind)
+		for i: int in 240:
+			await physics_frame
+		var body_mesh: MeshInstance3D = craft.find_child("Body", true, false) as MeshInstance3D
+		var box: AABB = body_mesh.global_transform * body_mesh.get_aabb()
+		var level: bool = craft.global_basis.y.y > 0.97
+		var still: bool = craft.linear_velocity.length() < 0.3
+		if hover:
+			check(glb + ": hovers level over the ground, at rest", level and still and box.position.y > 0.1 and box.position.y < 2.0,
+					"up %.3f, speed %.2f, body bottom %.2f" % [craft.global_basis.y.y, craft.linear_velocity.length(), box.position.y])
+		else:
+			check(glb + ": floats level, at rest, in the water to its waterline", level and still and box.end.y > 0.05 and craft.global_position.y > -3.0
+					and (box.position.y < 0.0 or glb == "drive_seaplane"),
+					"up %.3f, speed %.2f, body %.2f..%.2f" % [craft.global_basis.y.y, craft.linear_velocity.length(), box.position.y, box.end.y])
+		var start: Vector3 = craft.global_position
+		for i: int in 180:
+			craft.drive(1.0)
+			await physics_frame
+		var moved: Vector3 = craft.global_position - start
+		check(glb + ": goes forward (+Z)", moved.z > 3.0 and absf(moved.x) < moved.z * 0.2 and craft.global_basis.y.y > 0.9, str(moved))
+		var heading: float = atan2(craft.global_basis.z.x, craft.global_basis.z.z)
+		var turned: float = 0.0
+		for i: int in 150:
+			craft.drive(0.5, 1.0)
+			await physics_frame
+			var now: float = atan2(craft.global_basis.z.x, craft.global_basis.z.z)
+			turned += wrapf(now - heading, -PI, PI)
+			heading = now
+		check(glb + ": turns left", turned > 0.3 and craft.global_basis.y.y > 0.9, "%.2f rad" % turned)
+		if hover:
+			# out over the water: it keeps hovering there
+			craft.global_position = Vector3(1000, 0.6, 50)
+			craft.linear_velocity = Vector3.ZERO
+			for i: int in 180:
+				craft.drive(0.0)
+				await physics_frame
+			box = body_mesh.global_transform * body_mesh.get_aabb()
+			check(glb + ": hovers over water too", box.position.y > 0.05 and craft.global_basis.y.y > 0.95, "body bottom %.2f" % box.position.y)
+		craft.queue_free()
 		await physics_frame
