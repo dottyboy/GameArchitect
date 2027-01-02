@@ -1,3 +1,4 @@
+import math
 # --- Big worlds: a grid of terrain chunks that meet exactly
 print("\n--- Plans: a world of chunks ---")
 for _o in list(bpy.data.objects):
@@ -48,6 +49,32 @@ import numpy as _np3
 wgw = addon.generate_world(1600.0, 8.0, 5)
 wgw2 = addon.generate_world(1600.0, 8.0, 5)
 wgw3 = addon.generate_world(1600.0, 8.0, 6)
+
+
+def _unbridged(w):
+    """Road crossings of a river (walked along the finished road) with no bridge within 20 m."""
+    res_, n_ = w["res"], w["river"].shape[0]
+    c_ = (n_ - 1) / 2.0
+    found = []
+    for r_ in w["roads"]:
+        inside = False
+        for (x0, y0, _z0), (x1, y1, _z1) in zip(r_["points"], r_["points"][1:]):
+            st = max(1, int(math.hypot(x1 - x0, y1 - y0) / (res_ / 3)))
+            for k_ in range(st + 1):
+                x_, y_ = x0 + (x1 - x0) * k_ / st, y0 + (y1 - y0) * k_ / st
+                gi, gj = int(round(y_ / res_ + c_)), int(round(x_ / res_ + c_))
+                on = 0 <= gi < n_ and 0 <= gj < n_ and bool(w["river"][gi, gj])
+                if on and not inside and not any(math.hypot(x_ - bx, y_ - by) < 20.0 for bx, by, _bz in r_["bridges"]):
+                    found.append((round(x_), round(y_)))
+                inside = on
+    return found
+
+
+_wb = [addon.generate_world(1600.0, 8.0, s_) for s_ in (3, 11, 23)]
+_miss = [m_ for w_ in [wgw, wgw3] + _wb for m_ in _unbridged(w_)]
+_nb = sum(len(r_["bridges"]) for w_ in [wgw, wgw3] + _wb for r_ in w_["roads"])
+check("World: every place a road crosses a river has a bridge (five worlds)", not _miss, str(_miss[:5]))
+check("World: those five worlds have bridges at all (they used to have almost none)", _nb >= 5, "%d bridges" % _nb)
 check("World gen: the same seed gives the same world, another seed a different one", _np3.array_equal(wgw["height"], wgw2["height"]) and wgw["monuments"] == wgw2["monuments"]
       and not _np3.array_equal(wgw["height"], wgw3["height"]))
 _hh = wgw["height"]

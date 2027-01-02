@@ -331,7 +331,14 @@ def wg_roads(h, slope, hydro, res, monuments, seed, ring=True):
     k = 2                                                                  # path grid: every k-th cell
     m = (n - 1) // k + 1
     hs, ss = h[::k, ::k][:m, :m], slope[::k, ::k][:m, :m]
-    river = hydro["river"][::k, ::k][:m, :m]
+    full_river = hydro["river"]
+    wide = full_river.copy()                                               # a river is one cell wide: every cell of it must reach the coarse grid
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy or dx:
+                ys, ye, xs, xe = max(dy, 0), n + min(dy, 0), max(dx, 0), n + min(dx, 0)
+                wide[ys:ye, xs:xe] |= full_river[ys - dy:ye - dy, xs - dx:xe - dx]
+    river = wide[::k, ::k][:m, :m]
     block = (hs <= 0.5) | hydro["lake"][::k, ::k][:m, :m]
     cost = 1.0 + 60.0 * ss * ss + np.where(river, 25.0, 0.0)
     used = np.zeros((m, m), dtype=bool)
@@ -389,12 +396,23 @@ def wg_roads(h, slope, hydro, res, monuments, seed, ring=True):
         def height_at(x_, y_):
             gi, gj = min(max(int(round(y_ / res + cx)), 0), n - 1), min(max(int(round(x_ / res + cx)), 0), n - 1)
             return float(h[gi, gj])
-        bridges = []
-        for (y, x) in path:
-            if river[y, x]:
-                bx, by = (x * k - cx) * res, (y * k - cx) * res
+        bridges, run = [], []
+        def river_at(x_, y_):
+            gi, gj = int(round(y_ / res + cx)), int(round(x_ / res + cx))
+            return 0 <= gi < n and 0 <= gj < n and bool(full_river[gi, gj])
+        samples = []                                                       # the finished road, walked in steps of a third of a cell
+        for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
+            steps = max(1, int(math.hypot(x1 - x0, y1 - y0) / (res / 3.0)))
+            samples += [(x0 + (x1 - x0) * s / steps, y0 + (y1 - y0) * s / steps) for s in range(steps)]
+        samples.append(xy[-1])
+        for q in samples + [None]:
+            if q is not None and river_at(*q):
+                run.append(q)
+            elif run:                                                      # one bridge in the middle of each crossing
+                bx, by = run[len(run) // 2]
                 if not bridges or math.hypot(bx - bridges[-1][0], by - bridges[-1][1]) > 30.0:
                     bridges.append([bx, by, height_at(bx, by)])
+                run = []
         roads.append(dict(**{"from": monuments[a]["id"], "to": monuments[b]["id"]}, points=[[px, py, height_at(px, py)] for px, py in xy], bridges=bridges))
     return roads
 
