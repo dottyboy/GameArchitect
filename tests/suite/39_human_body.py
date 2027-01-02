@@ -123,6 +123,60 @@ else:
     check("Human: exports as one skinned GLB with its animation", len(_gl.get("skins", [])) >= 1 and any(a.get("name") == "swing" for a in _gl.get("animations", []))
           and "Body" in [n.get("name") for n in _gl["nodes"]], str([a.get("name") for a in _gl.get("animations", [])]))
     scene.frame_set(1)
+
+    # segments: cut at the joints, every piece closed and still on the skeleton
+    _faces = len(_body.data.polygons)
+    scene.gla_human_segments, scene.gla_human_caps = '14', True
+    bpy.context.view_layer.objects.active = _hu
+    _res = bpy.ops.object.gla_human_split()
+    _pieces = [o for o in _hu.children if o.get("gla_segment")]
+    import bmesh as _bmesh
+
+    def _open(ob):
+        _b = _bmesh.new()
+        _b.from_mesh(ob.data)
+        _n = sum(1 for e in _b.edges if e.is_boundary)
+        _b.free()
+        return _n
+    _names14 = sorted(o["gla_segment"] for o in _pieces)
+    check("Segments: 14 pieces (head, torso, upper arms, forearms, hands, thighs, shins, feet), the whole body gone",
+          _res == {'FINISHED'} and len(_pieces) == 14 and "Torso" in _names14 and "Hand_L" in _names14 and "Foot_R" in _names14
+          and not any(o.get("gla_part") == "Body" for o in _hu.children), str(_names14))
+    check("Segments: every piece is closed (caps over the cuts) and valid",
+          all(_open(o) == 0 for o in _pieces) and all(not o.data.copy().validate(verbose=False, clean_customdata=False) for o in _pieces),
+          str([(o.name, _open(o)) for o in _pieces if _open(o)]))
+    check("Segments: nothing lost, every piece skinned to the skeleton, limbs capped in GLA_Cut",
+          sum(sum(1 for f in o.data.polygons if o.data.materials[f.material_index].name != "GLA_Cut") for o in _pieces) >= _faces
+          and all(any(m.type == 'ARMATURE' and m.object == _hu for m in o.modifiers) for o in _pieces)
+          and all(any(o.data.materials[f.material_index].name == "GLA_Cut" for f in o.data.polygons) for o in _pieces))
+    _hand = next(o for o in _pieces if o["gla_segment"] == "Hand_L")
+    _a_hand = max(_hand.data.vertices, key=lambda v: v.co.x).index
+    addon.humanoid._assign(_hu, bpy.data.actions.get("swing") or _hu.animation_data.nla_tracks["swing"].strips[0].action)
+    scene.frame_set(11)
+    bpy.context.view_layer.update()
+    _ev = _hand.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    _tip2 = _ev.to_mesh().vertices[_a_hand].co.copy()
+    _ev.to_mesh_clear()
+    check("Segments: the animation still moves the pieces (the left hand piece ends down by the side)", _tip2.z < _shoulder.z - 0.4, str(tuple(_tip2)))
+    scene.frame_set(1)
+    try:
+        _again = bpy.ops.object.gla_human_split()
+    except RuntimeError as _exc:
+        _again = str(_exc)
+    check("Segments: splitting again is refused (generate again to split differently)", "already split" in str(_again), str(_again))
+    _glb2 = os.path.join(_hb_dir, "pieces.glb")
+    addon.export_humanoid(bpy.context, _hu, _glb2)
+    with open(_glb2, "rb") as _f:
+        _raw = _f.read()
+    _gl = _json.loads(_raw[20:20 + _struct.unpack_from("<I", _raw, 12)[0]])
+    _nodes = [n.get("name") for n in _gl["nodes"]]
+    check("Segments: the pieces export as separate skinned meshes", all(("Body_" + n) in _nodes for n in ("Torso", "Head", "Hand_L", "Foot_R"))
+          and sum(1 for n in _gl["nodes"] if "skin" in n) >= 14, str(_nodes)[:300])
+    scene.gla_human_segments = '6'
+    bpy.ops.object.gla_character()
+    _hu = addon.find_character(bpy.context)
+    check("Segments: generating again brings the whole body back", any(o.get("gla_part") == "Body" for o in _hu.children)
+          and not any(o.get("gla_segment") for o in bpy.data.objects))
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 scene.gla_char_body = 'FIGURE'

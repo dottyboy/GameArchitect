@@ -337,3 +337,110 @@ def _eye(name, centre, radius):
     obj = bpy.data.objects.new(name, mesh)
     obj.location = centre
     return obj
+
+
+# ---- segments: the body cut at its joints into pieces, each still skinned to the skeleton
+SEGMENT_ITEMS = (('6', "6 pieces", "Head, torso, arms, legs"),
+                 ('10', "10 pieces", "Head, torso, upper arms, forearms with hands, thighs, shins with feet"),
+                 ('14', "14 pieces", "Head, torso, upper arms, forearms, hands, thighs, shins, feet"))
+# where a piece starts: the bone whose whole sub-chain comes off there, and the piece's name
+_CUTS = {
+    '6': (("Neck", "Head"), ("LeftArm", "Arm_L"), ("RightArm", "Arm_R"), ("LeftUpLeg", "Leg_L"), ("RightUpLeg", "Leg_R")),
+    '10': (("Neck", "Head"), ("LeftArm", "UpperArm_L"), ("RightArm", "UpperArm_R"), ("LeftForeArm", "ForeArm_L"),
+           ("RightForeArm", "ForeArm_R"), ("LeftUpLeg", "Thigh_L"), ("RightUpLeg", "Thigh_R"), ("LeftLeg", "Shin_L"),
+           ("RightLeg", "Shin_R")),
+}
+_CUTS['14'] = _CUTS['10'] + (("LeftHand", "Hand_L"), ("RightHand", "Hand_R"), ("LeftFoot", "Foot_L"), ("RightFoot", "Foot_R"))
+
+
+def _subtree(rig, bone_name):
+    bone = rig.data.bones.get("mixamorig:" + bone_name)
+    return {bone.name} | {b.name for b in bone.children_recursive} if bone else set()
+
+
+def split_body(context, rig, level='6', caps=True):
+    """Cuts the human body of `rig` into pieces at its joints (see SEGMENT_ITEMS). Each cut runs where the limb's bones
+    and the rest weigh the same, so it is one clean loop around the limb; the new vertices get blended weights, so every
+    piece stays skinned. With `caps` the openings are closed (material GLA_Cut). -> the pieces, the torso first."""
+    body = next((c for c in rig.children if c.get("gla_part") == "Body" and c.type == 'MESH'), None)
+    if body is None:
+        raise ValueError("No human body to split (already split? Generate again to split differently)")
+    cuts = [(_subtree(rig, bone), name) for bone, name in _CUTS[level]]
+    names = {g.index: g.name for g in body.vertex_groups}
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    deform = bm.verts.layers.deform.verify()
+    cut_verts = set()
+
+    def share(v, bones):
+        return sum(w for gi, w in v[deform].items() if names.get(gi) in bones)
+
+    for bones, _name in cuts:
+        value = {v: share(v, bones) - 0.5 for v in bm.verts}
+        for v in value:                                   # nothing exactly on the line: the cut goes between vertices
+            if abs(value[v]) < 1e-4:
+                value[v] = 1e-4
+        crossing = [e for e in bm.edges if (value[e.verts[0]] > 0) != (value[e.verts[1]] > 0)]
+        made = set()
+        for edge in crossing:
+            a, b = edge.verts
+            t = value[a] / (value[a] - value[b])
+            _e, v = bmesh.utils.edge_split(edge, a, t)   # interpolates the weights and UVs
+            value[v] = 0.0
+            made.add(v)
+        for face in list(bm.faces):
+            on = [v for v in face.verts if v in made]
+            if len(on) == 2 and not any(e for e in face.edges if set(e.verts) == set(on)):
+                bmesh.utils.face_split(face, on[0], on[1])
+        cut_verts |= made
+    # every face to its piece: the deepest cut (fewest bones) whose bones hold more than half of it
+    pieces = {"Torso": []}
+    for _bones, name in cuts:
+        pieces[name] = []
+    bm.faces.index_update()
+    for face in bm.faces:
+        inner = [v for v in face.verts if v not in cut_verts] or list(face.verts)
+        owner, fewest = "Torso", None
+        for bones, name in cuts:
+            if sum(share(v, bones) for v in inner) / len(inner) > 0.5 and (fewest is None or len(bones) < fewest):
+                owner, fewest = name, len(bones)
+        pieces[owner].append(face.index)
+    bm.to_mesh(body.data)
+    bm.free()
+
+    cap = _material("GLA_Cut", (0.35, 0.05, 0.04), 0.6)
+    made_objects = []
+    for name, faces in pieces.items():
+        if not faces:
+            continue
+        keep = set(faces)
+        mesh = body.data.copy()
+        mesh.name = "Body_" + name
+        part = bmesh.new()
+        part.from_mesh(mesh)
+        part.faces.ensure_lookup_table()
+        bmesh.ops.delete(part, geom=[f for f in part.faces if f.index not in keep], context='FACES')
+        if caps:
+            slot = len(mesh.materials)
+            mesh.materials.append(cap)
+            rim = [e for e in part.edges if e.is_boundary]    # the body is closed: every opening of a piece is a cut
+            if rim:
+                filled = bmesh.ops.holes_fill(part, edges=rim, sides=0)["faces"]
+                for face in filled:
+                    face.material_index = slot
+                    face.smooth = False
+                bmesh.ops.triangulate(part, faces=filled)
+        part.to_mesh(mesh)
+        part.free()
+        obj = body.copy()
+        obj.data = mesh
+        obj.name = "Body_" + name
+        obj["gla_part"] = "Body_" + name
+        obj["gla_segment"] = name
+        for collection in body.users_collection:
+            collection.objects.link(obj)
+        made_objects.append(obj)
+    bpy.data.objects.remove(body, do_unlink=True)
+    context.view_layer.update()
+    return made_objects
+

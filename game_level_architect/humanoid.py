@@ -12,7 +12,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from mathutils import Matrix, Vector
 
 from .animations import _remove_new, _snapshot
-from .human_body import BODY_ITEMS, HUMAN_SLIDERS, build_human, mpfb_available
+from .human_body import BODY_ITEMS, HUMAN_SLIDERS, SEGMENT_ITEMS, build_human, mpfb_available, split_body
 from .model_textures import CAP_STRIP, PATTERN_ITEMS, atlas_material, cell_uv, material_image, paint_atlas
 
 CHARACTER_NAME = "Humanoid"
@@ -598,9 +598,34 @@ def _draw_human(layout, scene):
     big.enabled = mpfb_available()
     big.operator("object.gla_character", icon='OUTLINER_OB_ARMATURE')
     col = layout.column(align=True)
+    row = col.row(align=True)
+    row.prop(scene, "gla_human_segments", text="")
+    row.prop(scene, "gla_human_caps", toggle=True)
+    col.operator("object.gla_human_split", icon='MOD_EXPLODE')
+    col = layout.column(align=True)
     col.prop(scene, "gla_char_library", text="Library")
     col.operator("object.gla_character_animate", icon='ARMATURE_DATA')
     col.operator("object.gla_character_export", icon='EXPORT')
+
+
+class OBJECT_OT_GLAHumanSplit(bpy.types.Operator):
+    """Cut the selected human's body at its joints into pieces that stay on the skeleton (to hide, drop or replace one in a game)"""
+    bl_idname = "object.gla_human_split"
+    bl_label = "Split into Segments"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        rig = find_character(context)
+        if rig is None:
+            self.report({'ERROR'}, "Select a human character first")
+            return {'CANCELLED'}
+        try:
+            pieces = split_body(context, rig, context.scene.gla_human_segments, context.scene.gla_human_caps)
+        except _ERRORS as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Split into %d pieces" % len(pieces))
+        return {'FINISHED'}
 
 
 def _factor(name, default=1.0, low=0.6, high=1.6):
@@ -611,9 +636,11 @@ def _colour(name, default):
     return lambda: FloatVectorProperty(name=name, subtype='COLOR', size=3, min=0.0, max=1.0, default=default)
 
 
-HUMANOID_CLASSES = (OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
+HUMANOID_CLASSES = (OBJECT_OT_GLAHumanSplit, OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
 HUMANOID_PROPS = {
     "gla_char_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='FIGURE'),
+    "gla_human_segments": lambda: EnumProperty(name="Segments", items=SEGMENT_ITEMS, default='6'),
+    "gla_human_caps": lambda: BoolProperty(name="Caps", default=True, description="Close the cut openings (material GLA_Cut)"),
     **{"gla_human_" + name: (lambda label=label, default=default: FloatProperty(name=label, default=default, min=0.0, max=1.0))
        for name, label, default in HUMAN_SLIDERS},
     "gla_char_height": lambda: FloatProperty(name="Height (m)", default=1.8, min=0.5, max=5.0),
