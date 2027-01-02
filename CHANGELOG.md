@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.87.0 — Godot human demo
 
 - **Godot human demo** (`examples/godot_human_demo`): a dressed MPFB woman walking on a plain with WASD or the arrows, her skirt and long hair on spring bones; `--selftest` and `--shot` as in the dungeon demo, and the Godot addon test runs it. Her two animations (idle, walk) are written by `tools/make_godot_human_demo.py`, so the demo holds nothing that may not be shared.
 
