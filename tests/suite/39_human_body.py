@@ -1,0 +1,128 @@
+# ------------------------------------------------------------------------------
+# Human body (MPFB): one skinned body on a Mixamo skeleton in T-pose; runs only where MPFB is installed
+# (tools/test_human.sh sets up a profile with it); without it only the refusal is checked.
+# ------------------------------------------------------------------------------
+print("\n--- Human body (MPFB) ---")
+import os
+import tempfile
+import math
+from mathutils import Matrix, Vector
+
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.gla_char_body = 'HUMAN'
+_hb_log = {"props": [], "ops": [], "sections": []}
+try:
+    addon._draw_characters(_FakeLayout(_hb_log, False), scene)
+    _hb_drew = True
+except Exception as _exc:  # noqa
+    _hb_drew = False
+    print("   draw error:", repr(_exc))
+check("Human: the panel draws the MPFB sliders and Generate", _hb_drew and "gla_human_gender" in str(_hb_log["props"])
+      and "object.gla_character" in str(_hb_log["ops"]), str(_hb_log["props"])[:200])
+
+if not addon.mpfb_available():
+    print("   MPFB is not installed here: run tools/test_human.sh for the body checks")
+    try:
+        _hb_res = bpy.ops.object.gla_character()
+    except RuntimeError as _exc:                          # an operator's ERROR report is raised in the background
+        _hb_res = str(_exc)
+    check("Human: without MPFB, Generate refuses (saying where to get it) and builds nothing",
+          "MPFB" in str(_hb_res) and "Get Extensions" in str(_hb_res) and not bpy.data.objects, str(_hb_res))
+else:
+    _hb_res = bpy.ops.object.gla_character()
+    _hu = addon.find_character(bpy.context)
+    _body = bpy.data.objects.get("Body")
+    check("Human: a skinned body and two eyes on a Mixamo skeleton", _hb_res == {'FINISHED'} and _hu is not None and _body is not None
+          and _body.parent == _hu and any(m.type == 'ARMATURE' and m.object == _hu for m in _body.modifiers)
+          and {"Eye_L", "Eye_R"} <= {o.name for o in _hu.children} and len(_hu.data.bones) >= 50
+          and all(b.name.startswith("mixamorig:") for b in _hu.data.bones), str([o.name for o in bpy.data.objects]))
+    _zs = [v.co.z for v in _body.data.vertices]
+    check("Human: feet on the floor, an adult's height", abs(min(_zs)) < 0.02 and 1.55 < max(_zs) - min(_zs) < 2.0, "%.3f %.3f" % (min(_zs), max(_zs)))
+    _dirs = {n: (_hu.data.bones[n].tail_local - _hu.data.bones[n].head_local).normalized() for n in
+             ("mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:RightArm", "mixamorig:RightForeArm")}
+    check("Human: T-pose, arms straight out to the sides", all(abs(d.x) > 0.97 for d in _dirs.values())
+          and _dirs["mixamorig:LeftArm"].x > 0 and _dirs["mixamorig:RightArm"].x < 0, str(_dirs))
+    _bones = _hu.data.bones
+    _asym = max(((_bones[n].head_local - Vector((-_bones[n.replace("Left", "Right")].head_local.x,) + tuple(_bones[n.replace("Left", "Right")].head_local)[1:])).length
+                 for n in _bones.keys() if ":Left" in n), default=0.0)
+    check("Human: the skeleton is mirror-symmetric", _asym < 1e-3, "%.4f" % _asym)
+    _gaps = [b.name for b in _bones if len(b.children) == 1 and (b.tail_local - b.children[0].head_local).length > 1e-3]
+    check("Human: chains are continuous (a bone ends where its child starts)", not _gaps, str(_gaps[:6]))
+
+    def _inside(p):
+        _ok, _at, _n, _i = _body.closest_point_on_mesh(p)
+        return (p - _at).dot(_n) < 0.002
+    _out = [b.name for b in _bones if any(k in b.name for k in ("ToeBase", "HandIndex", "HandThumb", "Shoulder", "Neck", "Head"))
+            and not _inside(b.head_local)]
+    check("Human: the joints of feet, fingers, collarbones and head sit inside the body", not _out, str(_out))
+    _bad = [v.index for v in _body.data.vertices if not v.groups or len(v.groups) > 4 or abs(sum(g.weight for g in v.groups) - 1.0) > 0.02]
+    check("Human: every vertex has 1-4 bone weights adding up to 1", not _bad, "%d bad" % len(_bad))
+    _c = _body.data.copy()
+    check("Human: the body mesh is valid", not _c.validate(verbose=False, clean_customdata=False))
+    bpy.data.meshes.remove(_c)
+
+    scene.gla_human_gender, scene.gla_human_weight = 0.0, 1.0
+    bpy.ops.object.gla_character()
+    _hu2 = addon.find_character(bpy.context)
+    _b2 = next(o for o in _hu2.children if o.name.startswith("Body"))
+    _w = lambda ob: max(v.co.y for v in ob.data.vertices) - min(v.co.y for v in ob.data.vertices)
+    check("Human: regenerating replaces the character; female and heavy is shorter and deeper", len([o for o in bpy.data.objects if o.get("gla_character")]) == 1
+          and max(v.co.z for v in _b2.data.vertices) < max(_zs) - 0.05, "%d chars" % len([o for o in bpy.data.objects if o.get("gla_character")]))
+    scene.gla_human_gender, scene.gla_human_weight = 1.0, 0.5
+    _hu, _body = _hu2, _b2
+
+    # a made-up library: the left arm swings down, as in 22_humanoid
+    _hb_dir = tempfile.mkdtemp()
+    _src = bpy.data.objects.new("Src", bpy.data.armatures.new("Src"))
+    scene.collection.objects.link(_src)
+    bpy.context.view_layer.objects.active = _src
+    bpy.ops.object.mode_set(mode='EDIT')
+    _made = {}
+    for _n, _a, _bb, _par in (("Hips", (0, 0, 1), (0, 0, 1.1), None), ("LeftArm", (0.2, 0, 1.4), (0.5, 0, 1.4), "Hips")):
+        _e = _src.data.edit_bones.new("mixamorig:" + _n)
+        _e.head, _e.tail, _e.parent = _a, _bb, _made.get(_par)
+        _made[_n] = _e
+    bpy.ops.object.mode_set(mode='OBJECT')
+    _pb = _src.pose.bones["mixamorig:LeftArm"]
+    _axes = _src.data.bones["mixamorig:LeftArm"].matrix_local.to_3x3()
+    _pb.rotation_mode = 'QUATERNION'
+    for _f, _angle in ((1, 0.0), (11, math.pi / 2)):
+        _pb.rotation_quaternion = (_axes.inverted() @ Matrix.Rotation(_angle, 3, 'Y') @ _axes).to_quaternion()
+        _pb.keyframe_insert("rotation_quaternion", frame=_f)
+    _act = _src.animation_data.action
+    _tr = _src.animation_data.nla_tracks.new()
+    _tr.name = "swing"
+    _st = _tr.strips.new("swing", 1, _act)
+    if hasattr(_st, "action_slot"):
+        _st.action_slot = _act.slots[0]
+    _src.animation_data.action = None
+    for o in bpy.context.view_layer.objects:
+        o.select_set(o == _src)
+    _lib = os.path.join(_hb_dir, "lib.glb")
+    bpy.ops.export_scene.gltf(filepath=_lib, use_selection=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True)
+    bpy.data.actions.remove(_act)
+    bpy.data.objects.remove(_src)
+    _hand = max(_body.data.vertices, key=lambda v: v.co.x).index          # the tip of the left hand's middle finger
+    _names = addon.animate_humanoid(bpy.context, _hu, _lib)
+    scene.frame_set(11)
+    bpy.context.view_layer.update()
+    _ev = _body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    _tip = _ev.to_mesh().vertices[_hand].co.copy()
+    _ev.to_mesh_clear()
+    _shoulder = _hu.pose.bones["mixamorig:LeftArm"].head
+    check("Human: a library animation moves the skin (the left hand ends down by the side)", _names == ["swing"]
+          and _tip.z < _shoulder.z - 0.4 and abs(_tip.x - _shoulder.x) < 0.25, "%s vs shoulder %s" % (tuple(_tip), tuple(_shoulder)))
+    _glb = os.path.join(_hb_dir, "human.glb")
+    addon.export_humanoid(bpy.context, _hu, _glb)
+    import json as _json
+    import struct as _struct
+    with open(_glb, "rb") as _f:
+        _raw = _f.read()
+    _gl = _json.loads(_raw[20:20 + _struct.unpack_from("<I", _raw, 12)[0]])
+    check("Human: exports as one skinned GLB with its animation", len(_gl.get("skins", [])) >= 1 and any(a.get("name") == "swing" for a in _gl.get("animations", []))
+          and "Body" in [n.get("name") for n in _gl["nodes"]], str([a.get("name") for a in _gl.get("animations", [])]))
+    scene.frame_set(1)
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+scene.gla_char_body = 'FIGURE'

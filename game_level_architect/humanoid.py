@@ -12,6 +12,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from mathutils import Matrix, Vector
 
 from .animations import _remove_new, _snapshot
+from .human_body import BODY_ITEMS, HUMAN_SLIDERS, build_human, mpfb_available
 from .model_textures import CAP_STRIP, PATTERN_ITEMS, atlas_material, cell_uv, material_image, paint_atlas
 
 CHARACTER_NAME = "Humanoid"
@@ -462,6 +463,17 @@ class OBJECT_OT_GLACharacter(bpy.types.Operator):
         active = context.view_layer.objects.active
         if not self.new and active is not None and (active.get("gla_character") or (active.parent and active.parent.get("gla_character"))):
             old = find_character(context)
+        if scene.gla_char_body == 'HUMAN':
+            try:
+                rig = build_human(context, {name: getattr(scene, "gla_human_" + name) for name, _l, _d in HUMAN_SLIDERS},
+                                  tuple(scene.gla_char_skin), scene.cursor.location.copy(), old)
+            except _ERRORS as exc:
+                self.report({'ERROR'}, str(exc))
+                return {'CANCELLED'}
+            for obj in context.view_layer.objects:
+                obj.select_set(obj == rig)
+            context.view_layer.objects.active = rig
+            return {'FINISHED'}
         rig = build_humanoid(context, height=scene.gla_char_height, shoulders=scene.gla_char_shoulders, hips=scene.gla_char_hips,
                              head=scene.gla_char_head, legs=scene.gla_char_legs, arms=scene.gla_char_arms, bulk=scene.gla_char_bulk,
                              four_arms=scene.gla_char_four_arms, addons=scene.gla_char_addons, side=scene.gla_char_side,
@@ -539,6 +551,10 @@ class OBJECT_OT_GLACharacterExport(bpy.types.Operator):
 
 
 def _draw_characters(layout, scene):
+    layout.row().prop(scene, "gla_char_body", expand=True)
+    if scene.gla_char_body == 'HUMAN':
+        _draw_human(layout, scene)
+        return
     col = layout.column(align=True)
     for name in ("height", "bulk", "shoulders", "hips", "head", "legs", "arms"):
         col.prop(scene, "gla_char_" + name)
@@ -568,6 +584,25 @@ def _draw_characters(layout, scene):
     col.operator("object.gla_character_export", icon='EXPORT')
 
 
+def _draw_human(layout, scene):
+    if not mpfb_available():
+        box = layout.box()
+        box.label(text="Needs the free MPFB extension:", icon='INFO')
+        box.label(text="Preferences > Get Extensions > MPFB")
+    col = layout.column(align=True)
+    for name, _label, _default in HUMAN_SLIDERS:
+        col.prop(scene, "gla_human_" + name, slider=True)
+    layout.prop(scene, "gla_char_skin")
+    big = layout.row()
+    big.scale_y = 1.4
+    big.enabled = mpfb_available()
+    big.operator("object.gla_character", icon='OUTLINER_OB_ARMATURE')
+    col = layout.column(align=True)
+    col.prop(scene, "gla_char_library", text="Library")
+    col.operator("object.gla_character_animate", icon='ARMATURE_DATA')
+    col.operator("object.gla_character_export", icon='EXPORT')
+
+
 def _factor(name, default=1.0, low=0.6, high=1.6):
     return lambda: FloatProperty(name=name, default=default, min=low, max=high)
 
@@ -578,6 +613,9 @@ def _colour(name, default):
 
 HUMANOID_CLASSES = (OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
 HUMANOID_PROPS = {
+    "gla_char_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='FIGURE'),
+    **{"gla_human_" + name: (lambda label=label, default=default: FloatProperty(name=label, default=default, min=0.0, max=1.0))
+       for name, label, default in HUMAN_SLIDERS},
     "gla_char_height": lambda: FloatProperty(name="Height (m)", default=1.8, min=0.5, max=5.0),
     "gla_char_bulk": _factor("Bulk"),
     "gla_char_shoulders": _factor("Shoulders"),

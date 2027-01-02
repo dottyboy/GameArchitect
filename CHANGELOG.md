@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Human body for the Humanoid generator**: **Body: Human (MPFB)** makes one skinned human body with eyes, from the free MPFB extension's sliders (gender, age, muscle, weight, height, proportions, cup size, firmness), on the same Mixamo skeleton in T-pose as the action figure, so the animation libraries and the export work on it unchanged. The joints are placed in the body (ball of the foot, collarbones, finger joints inside, continuous chains, exact symmetry), adapted from our own character tool; MPFB is not shipped with the add-on, the panel says where to get it. The action figure stays as the other body.
+
 ## 0.81.0 — drivable vehicles, hovercraft and boats in Godot; ready to be an extension
 
 - **Drivable vehicles in Godot**: Draw a Vehicle has **Export .glb**, and the Godot addon a new **Make drivable vehicle from .glb...** (Project > Tools). The scene it saves is a `GlaVehicle` (VehicleBody3D) that finds the wheels itself: cars steer with the front axle, tracked vehicles turn on the spot, every wheel drives; `drive(throttle, steer, brake)` or the arrow keys. Drawn vehicles and the Models vehicles alike. **Hovercraft** (levitators) hover at their pads' height over ground and water; **boats** (floats, a ship screw, a conning tower, or a fan without wings) float on *Water Level* to their waterline and steer with the rudder. A track's road wheels are now `Track_*_RoadWheel<n>` and a bogie's `Bogie_*_RailWheel<n>`: Godot's importer took the old `*_Wheel<n>` names as a hint and made loose VehicleWheel3D nodes of them.

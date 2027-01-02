@@ -654,7 +654,10 @@ Instead of choosing a kind, you draw the vehicle and the shell is built around i
 
 ### Humanoids
 
-**Humanoid** generates a humanoid: a skeleton with Mixamo bone names in T-pose and a rigid part on every bone, like an action figure. Nothing is skinned.
+**Humanoid** generates a humanoid on a skeleton with Mixamo bone names in T-pose. **Body** chooses what is on it:
+
+* **Action figure:** a rigid part on every bone, nothing skinned; for robots, toys and armoured figures. The settings below are for this one.
+* **Human (MPFB):** one skinned human body with eyes, made by the free **MPFB** extension (MakeHuman for Blender: Edit > Preferences > Get Extensions, search MPFB, Install; MPFB is not part of this add-on, and the panel says so when it is missing). Set **Gender**, **Age**, **Muscle**, **Weight**, **Height**, **Proportions**, **Cup size** and **Firmness** (0 to 1) and the **Skin** colour, and press **Generate Humanoid**. The body stands in T-pose with its joints placed in it (feet, collarbones and fingers checked), so **Add Animations** and **Export Character** work as with the figure, fingers included. Bodies made with MPFB may be used freely (CC0).
 
 * Set height, bulk, shoulders, hips, head, legs and arms, optionally **Four arms**, and press **Generate Humanoid**. With a character selected the same button rebuilds it with the new settings.
 * Left and right limbs mirror each other. **Gear** (shoulder pad, arm gun, backpack, antenna, holster) goes on the chosen side; backpack sits on the back.
@@ -664,7 +667,7 @@ Instead of choosing a kind, you draw the vehicle and the shell is built around i
 
 **Textures:** with **Texture** on, the character gets one 1024 px atlas and one material, painted from the four colours in a **Pattern** (plain, panels, stripes, camouflage) with a simple face; **Texture seed** varies the wear and blotches. Left and right limbs share their pixels (mirrored), one-sided gear has its own. Paint over it in Blender's Texture Paint; with **Keep painted texture** on, regeneration reuses your painting (every part keeps its cell). Save the image yourself if you want it as a file. Own parts keep their own materials.
 
-Fingers are not animated.
+The action figure's fingers are not animated; the human body's are, when the library has them.
 
 ![Generated characters](img/models_characters.png)
 

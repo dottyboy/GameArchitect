@@ -78,6 +78,7 @@ _MODULES = (
     "export",
     "animations",
     "model_textures",
+    "human_body",
     "humanoid",
     "vehicles",
     "items",
