@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.78.0 — live vehicle editing, bridges in every world
 
 - **Generated worlds: bridges**: roads crossed rivers without a bridge almost everywhere (43 of 45 crossings in 24 worlds), because the road search looked at every second map cell and a river is one cell wide. Rivers are now seen whole, so roads avoid them where they can, and every crossing that remains gets a bridge (25 of 25).
 - **Draw a Vehicle, simpler**: **Live** update (on by default) builds the model again as soon as a box or point changes, so Generate is pressed once; the panel is short, with the usual steps on top and *From a picture*, *Trains and trailers* and *Railway track* as closed sections. The Models kinds are a list instead of eight cramped tabs.
