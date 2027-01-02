@@ -1,118 +1,118 @@
 WEBVTT
 
-00:00.000 --> 00:08.194
+00:00.000 --> 00:08.203
 Game Architect also generates models for your game: humanoid characters, vehicles, weapons, buildings, ships and aircraft, and also shapes, rocks and ivy.
 
-00:08.194 --> 00:10.110
+00:08.203 --> 00:10.120
 You can even draw your own vehicles.
 
-00:10.910 --> 00:13.098
+00:10.920 --> 00:13.105
 Switch to Models mode and choose Humanoid.
 
-00:13.098 --> 00:17.838
+00:13.105 --> 00:17.841
 You get a skeleton with Mixamo bone names, in a T pose, with a separate part on every bone.
 
-00:17.838 --> 00:20.130
+00:17.841 --> 00:20.130
 Set the height, bulk and gear, and generate.
 
-00:20.930 --> 00:25.645
+00:20.930 --> 00:25.642
 Vehicles come in military and civil kinds: a tank, a jeep, a truck, a car, a bus, a tractor.
 
-00:25.645 --> 00:30.258
+00:25.642 --> 00:30.251
 Choose a body and a weapon to combine them, for example a tanker truck with a machine gun.
 
-00:30.258 --> 00:32.770
+00:30.251 --> 00:32.760
 Random Vehicle picks a whole combination for you.
 
-00:33.570 --> 00:37.129
+00:33.560 --> 00:37.103
 Draw a Vehicle lets you draw the vehicle instead of choosing a kind.
 
-00:37.129 --> 00:43.095
+00:37.103 --> 00:43.043
 New Skeleton gives a starting skeleton: the boxes are cross sections, and the points are wheels, doors and lights.
 
-00:43.095 --> 00:48.800
-Stretch the boxes and press Generate, and the shell follows, with the wheels and doors as parts of their own.
+00:43.043 --> 00:49.660
+Press Generate once, and from then on the model follows every box you stretch, with the wheels and doors as parts of their own.
 
-00:49.600 --> 00:56.930
+00:50.460 --> 00:57.775
 Random Franken builds a mixed up vehicle at once: tracks, wheels, levitators, legs, fans and chimneys, in a futuristic or a steampunk style.
 
-00:56.930 --> 00:58.920
+00:57.775 --> 00:59.760
 Every click moves on to the next seed.
 
-00:59.720 --> 01:04.439
+01:00.560 --> 01:05.317
 Build Chain hooks units on their couplings: a train, a road train, or a car with a caravan.
 
-01:04.439 --> 01:06.201
+01:05.317 --> 01:07.094
 Every unit swings on its coupling.
 
-01:06.201 --> 01:09.520
+01:07.094 --> 01:10.440
 Lay Track puts a railway under the train, at the standard gauge.
 
-01:10.320 --> 01:21.070
+01:11.240 --> 01:22.010
 Skeleton from Picture reads a side view of a vehicle: the silhouette becomes the cross sections, the round feet become the wheels, and the picture is projected onto the model, so it looks like the reference.
 
-01:21.870 --> 01:28.820
+01:22.810 --> 01:29.820
 There are thirty nine buildings for strategy games, each on a footprint of whole four metre cells, with your owner color as the accent.
 
-01:29.620 --> 01:33.167
+01:30.620 --> 01:34.152
 Shape builds a model from boxes, spheres, cylinders, cones and tori.
 
-01:33.167 --> 01:38.227
+01:34.152 --> 01:39.189
 Add them, cut one out of another, or keep only where they overlap, and move them like any object.
 
-01:38.227 --> 01:40.940
+01:39.189 --> 01:41.890
 Bake to Mesh turns the result into an ordinary mesh.
 
-01:41.740 --> 01:44.907
+01:42.690 --> 01:45.850
 Rock and Ivy generates rocks in five kinds, with moss on top.
 
-01:44.907 --> 01:48.854
+01:45.850 --> 01:49.787
 Select a wall and press Grow Ivy, and ivy climbs it, forks and grows leaves.
 
-01:48.854 --> 01:50.100
+01:49.787 --> 01:51.030
 Both export as they are.
 
-01:50.900 --> 01:52.746
+01:51.830 --> 01:53.676
 Every model can be painted by hand.
 
-01:52.746 --> 01:57.600
+01:53.676 --> 01:58.530
 The Paint by hand box starts Texture Paint, with mirroring, so one stroke paints both sides.
 
-01:58.400 --> 02:06.362
+01:59.330 --> 02:07.251
 In Animations mode, clips that you download yourself, for example from Mixamo, are turned into one library, which you can add to a generated character.
 
-02:06.362 --> 02:08.260
+02:07.251 --> 02:09.140
 The add-on ships no animation files.
 
-02:09.060 --> 02:10.624
+02:09.940 --> 02:11.501
 Characters have many settings.
 
-02:10.624 --> 02:18.290
+02:11.501 --> 02:19.150
 Height, shoulders, hips, legs and arms change the body, you can give them four arms, and add gear such as a shoulder pad, a backpack or an antenna.
 
-02:19.090 --> 02:26.175
+02:19.950 --> 02:27.028
 The item kind makes weapons and pickups, such as a rifle, a sword, a health pack or a key, and also a turret, a container and a generator.
 
-02:26.175 --> 02:29.050
+02:27.028 --> 02:29.900
 A weapon can be placed straight into a character's hand.
 
-02:29.850 --> 02:35.093
+02:30.700 --> 02:35.926
 There are also ships and aircraft, from a gunboat and a submarine to a jet fighter and a helicopter.
 
-02:35.093 --> 02:39.130
+02:35.926 --> 02:39.950
 Turrets, rotors and propellers are separate parts, ready to move in the game.
 
-02:39.930 --> 02:41.602
+02:40.750 --> 02:42.429
 You can also use your own parts.
 
-02:41.602 --> 02:47.140
+02:42.429 --> 02:47.990
 Model a mesh, select it, choose which part it replaces, and it survives when you generate the model again.
 
-02:47.940 --> 02:57.290
+02:48.790 --> 02:58.080
 Characters and vehicles get a painted texture atlas with a pattern such as panels, stripes or camouflage, and vehicles have a separate team color material that a game can swap.
 
-02:58.090 --> 03:01.121
+02:58.880 --> 03:01.905
 Each model exports to a G L B file, ready for your engine.
 
-03:01.121 --> 03:03.420
+03:01.905 --> 03:04.200
 The last video is about exporting and Godot.

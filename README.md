@@ -357,7 +357,7 @@ The tutorial series, one short video per feature:
 | 6 | [A house from a picture](docs/tutorials/06-house-from-picture.mp4) | 1:32 | [srt](docs/tutorials/06-house-from-picture.srt) |
 | 7 | [Terrain and worlds](docs/tutorials/07-terrain-and-worlds.mp4) | 1:34 | [srt](docs/tutorials/07-terrain-and-worlds.srt) |
 | 8 | [Layout check](docs/tutorials/08-layout-check.mp4) | 1:41 | [srt](docs/tutorials/08-layout-check.srt) |
-| 9 | [Models and animations](docs/tutorials/09-models.mp4) | 3:04 | [srt](docs/tutorials/09-models.srt) |
+| 9 | [Models and animations](docs/tutorials/09-models.mp4) | 3:05 | [srt](docs/tutorials/09-models.srt) |
 | 10 | [Export to Godot](docs/tutorials/10-export-to-godot.mp4) | 1:37 | [srt](docs/tutorials/10-export-to-godot.srt) |
 
 ### Older recordings
