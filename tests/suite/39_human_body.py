@@ -130,6 +130,11 @@ else:
         bpy.data.objects.remove(_o, do_unlink=True)
     check("Human: the eyes are still in the head after a GLB round trip (skinned meshes keep no placement of their own)",
           bpy.data.objects["Eye_L"].location.length < 1e-6 and abs(_eye_at - _eye_z) < 0.01, "%.3f vs %.3f" % (_eye_at, _eye_z))
+    _mats = {m.get("name"): m for m in _gl.get("materials", [])}
+    _cards_m = next((m for n, m in _mats.items() if n and n.startswith("GLA_HairCards_")), None)
+    check("Hair: the strand cards export as an alpha mask, double-sided, with their texture",
+          _cards_m is not None and _cards_m.get("alphaMode") == "MASK" and _cards_m.get("doubleSided") is True
+          and "baseColorTexture" in _cards_m.get("pbrMetallicRoughness", {}), str(_cards_m))
     check("Human: exports as one skinned GLB with its animation", len(_gl.get("skins", [])) >= 1 and any(a.get("name") == "swing" for a in _gl.get("animations", []))
           and "Body" in [n.get("name") for n in _gl["nodes"]], str([a.get("name") for a in _gl.get("animations", [])]))
     scene.frame_set(1)

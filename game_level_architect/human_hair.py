@@ -53,6 +53,15 @@ class _Skin:
         above = (p - at).dot(normal)
         return p + normal * (gap - above) if above < gap else p
 
+    def clear(self, p, gap, tries=4):
+        """p pushed out of the skin until it is clear of every surface near it (a crease has two)."""
+        for _ in range(tries):
+            q = self.outside(p, gap)
+            if (q - p).length < 1e-6:
+                break
+            p = q
+        return p
+
     def weights_near(self, p):
         _at, _n, index, _d = self.tree.find_nearest(p)
         mix = {}
@@ -266,7 +275,8 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
     head_piece = next((c for c in pieces if c.get("gla_part") in ("Body", "Body_Head")), None)
     if head_piece is None:
         raise ValueError("Hair needs a human body (Body: Human (MPFB))")
-    skin = _Skin(pieces)
+    cloths = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Cloth_")]
+    skin = _Skin(pieces + cloths)                         # long hair lies on the clothes, not under them
     bones = rig.data.bones
     top = bones[HEAD].tail_local.z
     neck = bones[HEAD].head_local.z
@@ -355,6 +365,8 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
         if edge.get(i) is not None and edge.get(j) is not None:
             bm.faces.new((made[loop[i]], made[loop[j]], edge[j], edge[i]))
 
+    roots = [nv.co.copy() for nv in made.values()]
+
     # ---- a ponytail or a bun at the back of the head
     back_at = Vector((0.0, back_y, eye + 0.25 * (top - eye)))
     if style == 'PONYTAIL':
@@ -377,15 +389,22 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
                     c[0] += 4
         for corner, c in zip(face.loops, coords):
             corner[uv].uv = c
+    if style != 'BUZZ':
+        gather = {'PONYTAIL': back_at, 'BUN': Vector((0.0, back_y, eye + 0.55 * (top - eye)))}.get(style)
+        crown = Vector((0.0, centre_y + 0.3 * (back_y - centre_y), top))
+        _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin, seed)
     mesh = bpy.data.meshes.new("Hair")
     bm.to_mesh(mesh)
     bm.free()
     for poly in mesh.polygons:
         poly.use_smooth = True
-    mesh.materials.append(_hair_material("GLA_Hair_" + rig.name, colour, seed))
+    mesh.materials.append(_hair_material("GLA_Hair_" + rig.name, tuple(c * 0.55 for c in colour), seed))   # the shadow under the strands
+    mesh.materials.append(_card_material("GLA_HairCards_" + rig.name, colour, seed))
     obj = bpy.data.objects.new("Hair", mesh)
     obj["gla_part"] = "Hair"
     obj["gla_hair"] = style
+    obj["gla_hair_colour"] = list(colour)
+    obj["gla_hair_seed"] = seed
     for collection in rig.users_collection:
         collection.objects.link(obj)
     obj.parent = rig
@@ -411,6 +430,135 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
     obj.modifiers.new("Armature", 'ARMATURE').object = rig
     context.view_layer.update()
     return obj
+
+
+def _strands_rgba(colour, seed, size=512):
+    """Loose strands on a transparent background: wavy, each a little different in shade, darker at the root (top),
+    ending at different lengths with soft tips. -> float32 RGBA pixels, bottom row first (Blender's order)."""
+    rng = np.random.default_rng(seed + 11)
+    shown = np.clip(np.array(colour), 0, 1) ** (1 / 2.2)
+    rgb = np.zeros((size, size, 3), np.float32)
+    alpha = np.zeros((size, size), np.float32)
+    v = np.linspace(0.0, 1.0, size)                       # 0 = root (top of the image), 1 = tip
+    cols = np.arange(size)
+    for _ in range(170):
+        x0 = rng.uniform(0, size)
+        wave = rng.uniform(2, 7) * np.sin(v * rng.uniform(4, 10) + rng.uniform(0, 6.3)) + rng.uniform(-14, 14) * v
+        centre = (x0 + wave) % size
+        end = rng.uniform(0.55, 1.0)
+        width = rng.uniform(0.8, 2.0)
+        fade = np.clip((end - v) / 0.18, 0, 1)            # a soft tip
+        dist = np.abs(cols[None, :] - centre[:, None])
+        dist = np.minimum(dist, size - dist)
+        a = np.clip(width - dist, 0, 1) * fade[:, None]
+        tint = shown * rng.uniform(0.7, 1.25) * (0.65 + 0.35 * v)[:, None]
+        better = a > alpha
+        alpha = np.where(better, a, alpha)
+        rgb = np.where(better[:, :, None], tint[:, None, :], rgb)
+    rgba = np.concatenate([np.clip(rgb, 0, 1), alpha[:, :, None]], axis=2)
+    return rgba[::-1].astype(np.float32)                  # Blender stores the bottom row first
+
+
+def _card_material(name, colour, seed):
+    """The strands' texture, cut out by its alpha (exported to glTF as an alpha mask), seen from both sides."""
+    size = 512
+    image = bpy.data.images.get(name + "_Strands") or bpy.data.images.new(name + "_Strands", size, size, alpha=True)
+    image.pixels.foreach_set(_strands_rgba(colour, seed, size).ravel())
+    image.alpha_mode = 'STRAIGHT'
+    image.pack()
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    for attr, value in (("blend_method", 'CLIP'), ("surface_render_method", 'DITHERED')):
+        try:
+            setattr(mat, attr, value)
+        except (AttributeError, TypeError):
+            pass
+    tree = mat.node_tree
+    bsdf = tree.nodes.get("Principled BSDF")
+    tex = tree.nodes.get("GLA Strands") or tree.nodes.new("ShaderNodeTexImage")
+    tex.name = "GLA Strands"
+    tex.image = image
+    cut = tree.nodes.get("GLA Cutoff") or tree.nodes.new("ShaderNodeMath")
+    cut.name = "GLA Cutoff"
+    cut.operation = 'GREATER_THAN'                         # the glTF exporter reads this as alphaMode MASK
+    cut.inputs[1].default_value = 0.35
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    tree.links.new(tex.outputs["Alpha"], cut.inputs[0])
+    tree.links.new(cut.outputs[0], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = 0.5
+    mat.diffuse_color = tuple(colour) + (1.0,)
+    return mat
+
+
+def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin, seed):
+    """Strips of strands over the cap, each from a root on the scalp along the way the hair grows: away from the crown
+    and lying on the head for short hair, then falling for a bob or long hair, towards the tie for a ponytail or a bun,
+    short at the front so the face stays free. Material 1, UVs over a random part of the strands texture."""
+    rng = random.Random(seed * 7 + len(roots))
+    count = {'SHORT': 110, 'BOB': 150, 'LONG': 170, 'PONYTAIL': 110, 'BUN': 110}.get(style, 100)
+    picks = rng.sample(roots, min(count, len(roots)))
+    down = Vector((0, 0, -1))
+    shell = BVHTree.FromBMesh(bm)                         # the cap (and its falling hair): the shape the strands lie on
+
+    def outward(p, n):
+        ref = p - Vector((0.0, centre_y, min(p.z, eye)))
+        return n if n.dot(ref) >= 0 else -n
+
+    def on_shell(p, lift):
+        at, n, _i, _d = shell.find_nearest(p)
+        if at is None:
+            return p, Vector((0, 0, 1))
+        n = outward(p, n)
+        return at + n * lift, n
+
+    for k, root in enumerate(picks):
+        lift = 0.0015 + 0.004 * (k / len(picks))          # later cards lie a little higher: layers
+        start, normal = on_shell(root, lift)
+        aim = (gather - start) if gather is not None else (start - crown)
+        flow = aim - normal * aim.dot(normal)
+        if flow.length < 1e-4:
+            flow = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0))
+        flow.normalize()
+        angle = math.atan2(start.x, -(start.y - centre_y))
+        falls = _drop_to(style, angle, eye, chin)
+        if gather is not None:
+            length = max(0.02, (gather - start).length * 0.95)
+        elif falls is not None:
+            length = (start.z - falls) + 0.02
+        else:
+            length = rng.uniform(0.045, 0.07)
+        if abs(angle) < math.radians(60) and gather is None:
+            length = min(length, rng.uniform(0.035, 0.055))   # the fringe stays above the brows
+        steps = max(3, min(16, int(length / 0.018)))
+        step = length / steps
+        width = rng.uniform(0.018, 0.028) * (1.25 if falls is not None else 1.0)
+        points, normals, p, d = [start], [normal], start, flow
+        for i in range(steps):
+            hang = 0.15 if falls is None and gather is None else 0.5
+            d = d + down * hang * (i + 1) / steps
+            d = (d - normals[-1] * d.dot(normals[-1])).normalized()     # along the surface
+            nxt, n = on_shell(p + d * step, lift)
+            if (nxt - p).length > 1e-6:
+                d = (nxt - p).normalized()
+            points.append(nxt)
+            normals.append(n)
+            p = nxt
+        u0 = rng.uniform(0.0, 0.55)
+        prev = None
+        for i, q in enumerate(points):
+            n = normals[i]
+            tangent = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)])
+            across = n.cross(tangent).normalized() if tangent.length > 1e-6 else Vector((1, 0, 0))
+            half = width * 0.5 * (1.0 - 0.45 * i / (len(points) - 1))
+            pair = (bm.verts.new(skin.clear(q - across * half, 0.002)), bm.verts.new(skin.clear(q + across * half, 0.002)))
+            if prev is not None:
+                face = bm.faces.new((prev[0], prev[1], pair[1], pair[0]))
+                face.material_index = 1
+                v0, v1 = (i - 1) / (len(points) - 1), i / (len(points) - 1)
+                for corner, (uu, vv) in zip(face.loops, ((u0, 1 - v0), (u0 + 0.45, 1 - v0), (u0 + 0.45, 1 - v1), (u0, 1 - v1))):
+                    corner[uv].uv = (uu, vv)
+            prev = pair
 
 
 def _ring(bm, centre, axis, radius, sides=8):

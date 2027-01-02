@@ -303,5 +303,10 @@ def dress(context, rig, top='NONE', bottom='NONE', feet='NONE', colours=None):
             obj = _garment(context, rig, pieces, skin, kind, colour, m, falls, tucked=feet == 'BOOTS')
         if obj is not None:
             made.append(obj)
+    # hair made before these clothes would lie under them: grow it again over them, the same style and colour
+    hair = next((c for c in rig.children if c.get("gla_part") == "Hair"), None)
+    if hair is not None:
+        from .human_hair import add_hair
+        add_hair(context, rig, hair["gla_hair"], tuple(hair.get("gla_hair_colour", (0.12, 0.07, 0.04))), int(hair.get("gla_hair_seed", 0)))
     context.view_layer.update()
     return made

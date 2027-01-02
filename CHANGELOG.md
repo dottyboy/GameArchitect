@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **More realistic hair**: over the cap (now a darker shadow layer) lie 100-170 strips of strands with a transparent texture, each from a root on the scalp along the way the hair grows, away from the crown and on the head for short hair, down the back for long hair, towards the tie for a ponytail or a bun, short at the front; layered a little apart, so the edges break up into strands. The texture's alpha is exported to glTF as a mask. Hair lies over the clothes and grows again when the character is dressed.
+
 ## 0.83.0 — looser clothes, eyebrows, eyelashes and real eyes
 
 - **Looser clothes**: trouser legs fall straight from the calf's widest (no longer leggings), sleeves straight from the elbow, a shirt hangs partly from the chest instead of clinging to the waist; with boots the trousers stay tucked in. Measured on each body, so it fits every figure.
