@@ -94,6 +94,29 @@ def cut_along(bm, value):
     return value
 
 
+class _Layers(_Skin):
+    """The skin and the clothes on it: a point kept out of them is out of the skin first, then out of the clothes
+    (pushing off a collar alone could leave it in the neck)."""
+
+    def __init__(self, pieces, cloths):
+        super().__init__(pieces + cloths)
+        self.body = _Skin(pieces)
+        self.has_cloths = bool(cloths)
+
+    def outside(self, p, gap):
+        return self.clear(p, gap)
+
+    def clear(self, p, gap, tries=4):
+        for _ in range(tries):
+            q = self.body.clear(p, gap)
+            if self.has_cloths:
+                q = _Skin.outside(self, q, gap)           # the plain one-surface push, against skin and clothes together
+            if (q - p).length < 1e-6:
+                break
+            p = q
+        return self.body.clear(p, gap)
+
+
 def _strand_image(name, colour, seed=0):
     """256 x 256 streaks along V: every column a slightly different shade, with a soft highlight band."""
     rng = np.random.default_rng(seed)
@@ -276,7 +299,7 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
     if head_piece is None:
         raise ValueError("Hair needs a human body (Body: Human (MPFB))")
     cloths = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Cloth_")]
-    skin = _Skin(pieces + cloths)                         # long hair lies on the clothes, not under them
+    skin = _Layers(pieces, cloths)                        # long hair lies on the clothes, not under them
     bones = rig.data.bones
     top = bones[HEAD].tail_local.z
     neck = bones[HEAD].head_local.z
