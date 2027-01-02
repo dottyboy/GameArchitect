@@ -19,6 +19,7 @@ class _TowerMesh:
     def __init__(self):
         self.verts, self.index = [], {}
         self.faces, self.uvs, self.mats, self.smooth = [], [], [], []
+        self.face_keys = set()
 
     def _vid(self, group, p):
         key = (group, round(p[0], 4), round(p[1], 4), round(p[2], 4))
@@ -44,6 +45,23 @@ class _TowerMesh:
         ids = [self._vid(group, p) for p in pts]
         if len(set(ids)) < 3:
             return
+        if len(set(ids)) < len(ids):                   # corners that met (a wedge at the axis): a triangle, not a quad
+            kept = []                                  # with a repeated vertex, which glTF exporters reject as invalid
+            for i_, uv in zip(ids, uvs):
+                if not kept or kept[-1][0] != i_:
+                    kept.append((i_, uv))
+            while len(kept) > 1 and kept[-1][0] == kept[0][0]:
+                kept.pop()
+            if len(kept) < 3 or len({k for k, _ in kept}) != len(kept):
+                return
+            ids, uvs = [k for k, _ in kept], [u for _, u in kept]
+        key = frozenset(ids)
+        if key in self.face_keys:                      # a second face on the very same vertices (a two-sided leaf, overlapping trim):
+            ids = [self._vid(group + "#2", p) for p in pts]   # give it vertices of its own, as Blender and glTF call shared ones invalid
+            if len(set(ids)) < len(ids):
+                return
+            key = frozenset(ids)
+        self.face_keys.add(key)
         self.faces.append(ids)
         self.uvs.append(uvs)
         self.mats.append(mat)

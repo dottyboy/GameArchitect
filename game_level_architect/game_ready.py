@@ -100,6 +100,8 @@ def game_ready_export(context, filepath, objects, collision='GODOT', lods=2, inc
                 stats["collision_triangles"] += _triangles(body.data)
         if not targets:
             raise ValueError("no mesh with any faces to export")
+        for target in targets:                          # decimation can leave degenerate faces; these are our own temporary copies
+            target.data.validate(verbose=False, clean_customdata=False)
         flat, shrunk = _gltf_flat_colours(), _gltf_shrink_images()
         context.view_layer.update()
         stats["path"] = _run_gltf_export(context, filepath, targets + lights, include_lights)

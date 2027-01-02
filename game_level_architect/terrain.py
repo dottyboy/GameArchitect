@@ -780,7 +780,8 @@ def _flower_material(color):
 
 
 def _build_grass_mesh(seed):
-    """A tuft: five thin blades that lean out, a handful of triangles."""
+    """A tuft: five thin blades that lean out, a handful of triangles. The back of a blade has vertices of its own:
+    two faces on the same vertices are an invalid mesh for Blender and the glTF exporter."""
     rng = random.Random(seed)
     soup = _TowerMesh()
     for _ in range(5):
@@ -789,7 +790,7 @@ def _build_grass_mesh(seed):
         c, sn = math.cos(a), math.sin(a)
         tip = (c * lean, sn * lean, h)
         soup.poly('blade', [(-sn * wd, c * wd, 0.0), (sn * wd, -c * wd, 0.0), tip], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (c, sn, 0.3), LEAF_SOURCE_SLOT)
-        soup.poly('blade', [(sn * wd, -c * wd, 0.0), (-sn * wd, c * wd, 0.0), tip], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (-c, -sn, 0.3), LEAF_SOURCE_SLOT)
+        soup.poly('blade_back', [(sn * wd, -c * wd, 0.0), (-sn * wd, c * wd, 0.0), tip], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (-c, -sn, 0.3), LEAF_SOURCE_SLOT)
     return soup
 
 
@@ -800,13 +801,13 @@ def _build_flower_mesh(seed):
     h = rng.uniform(0.25, 0.45)
     lean = rng.uniform(-0.05, 0.05)
     soup.poly('stem', [(-0.012, 0.0, 0.0), (0.012, 0.0, 0.0), (lean, 0.0, h)], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (0.0, -1.0, 0.0), LEAF_SOURCE_SLOT)
-    soup.poly('stem', [(0.012, 0.0, 0.0), (-0.012, 0.0, 0.0), (lean, 0.0, h)], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (0.0, 1.0, 0.0), LEAF_SOURCE_SLOT)
+    soup.poly('stem_back', [(0.012, 0.0, 0.0), (-0.012, 0.0, 0.0), (lean, 0.0, h)], [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)], (0.0, 1.0, 0.0), LEAF_SOURCE_SLOT)
     r = rng.uniform(0.07, 0.11)
     for i in range(6):
         t0, t1 = 2 * math.pi * i / 6, 2 * math.pi * (i + 1) / 6
         soup.poly('petal', [(lean, 0.0, h), (lean + r * math.cos(t0), r * math.sin(t0), h + 0.03), (lean + r * math.cos(t1), r * math.sin(t1), h + 0.03)],
                   [(0.5, 0.0), (0.0, 1.0), (1.0, 1.0)], (0.0, 0.0, 1.0), 1)
-        soup.poly('petal', [(lean, 0.0, h), (lean + r * math.cos(t1), r * math.sin(t1), h + 0.03), (lean + r * math.cos(t0), r * math.sin(t0), h + 0.03)],
+        soup.poly('petal_back', [(lean, 0.0, h), (lean + r * math.cos(t1), r * math.sin(t1), h + 0.03), (lean + r * math.cos(t0), r * math.sin(t0), h + 0.03)],
                   [(0.5, 0.0), (0.0, 1.0), (1.0, 1.0)], (0.0, 0.0, -1.0), 1)
     return soup
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Valid meshes**: the glTF exporter warned that some meshes "may be exported wrongly": the tower (its spiral stair's wedges at the axis were quads with a repeated corner), grass and flower tufts (the back of a blade shared the front's vertices), two overlapping faces of the swan castle, and the decimated LOD copies of Game-Ready. They are all valid now, and the test suite checks every mesh it leaves behind.
+
 ## 0.79.0 — door panels open, round rooms get panels
 
 - **Door panels**: **Open** (Stairs & Doors tab) stands the panels open on their hinges, from closed to 100 degrees, so a level no longer looks shut; each panel keeps its angle (`gla_open_angle`) so a game knows where closed is. Panels have a handle. **Round rooms** get door panels too (they had none), hinged inside the ring's opening and turned along the wall, with masonry and classic rings alike.

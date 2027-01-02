@@ -106,6 +106,17 @@ for _part in sorted(f for f in os.listdir(SUITE_DIR) if f.endswith(".py") and (n
     with open(_path, encoding="utf-8") as _f:
         exec(compile(_f.read(), _path, "exec"), globals())
 
+# Every mesh the parts left behind must be valid: Blender's validate() would change nothing (no repeated vertex in a face,
+# no two faces on the same vertices). The glTF exporter warns "may be exported wrongly" about invalid meshes.
+_invalid = []
+for _m in list(bpy.data.meshes):
+    if _m.users:
+        _c = _m.copy()
+        if _c.validate(verbose=False, clean_customdata=False):
+            _invalid.append(_m.name)
+        bpy.data.meshes.remove(_c)
+check("Meshes: every mesh left in the scene is valid", not _invalid, str(sorted(_invalid)[:8]))
+
 # ==============================================================================
 print()
 if failures:
