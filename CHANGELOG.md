@@ -4,6 +4,8 @@
 
 - **Eye colour** for the human body: brown, hazel, green, blue, grey or dark, set with Generate or changed afterwards (each character has its own iris material).
 - **Very long** hair, down to the waist.
+- **Softer eyebrows**: short hairs on a transparent texture (upright and dense at the nose end, lying along the brow towards the temple) instead of a solid band.
+- **Long hair from behind**: falls as a curtain down the back and ends in a soft U of uneven strands (the cap stops short of the strands), instead of a flat cape spreading over the shoulders; the strands at the sides go back behind the ears instead of over the face.
 
 ## 0.84.0 — more realistic hair
 

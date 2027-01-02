@@ -191,9 +191,10 @@ def _drop_to(style, angle, eye, chin):
     if style in ('LONG', 'WAIST'):
         if a < math.radians(75):                         # behind the ears: the face stays free
             return None
-        side = _smoothstep(math.radians(75), math.radians(140), a)
+        side = _smoothstep(math.radians(75), math.radians(112), a)   # full length soon behind the ears: a U, not a V
         behind = 0.22 if style == 'LONG' else 0.5         # between the shoulder blades, or down to the waist
-        return chin - 0.08 - behind * side                # to the collarbones at the sides
+        middle = _smoothstep(math.radians(140), math.radians(180), a)
+        return chin - 0.08 - behind * side - 0.03 * middle   # to the collarbones at the sides, rounded: longest in the middle
     return None
 
 
@@ -210,6 +211,7 @@ def add_face_hair(context, rig, colour=(0.12, 0.07, 0.04)):
     skin = _Skin(pieces)
     bm = bmesh.new()
     brow_faces, lash_faces = [], []
+    brow_uv = {}
     for eye in eyes:
         xs, ys, zs = ([v.co[i] for v in eye.data.vertices] for i in range(3))
         centre = Vector(((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, (max(zs) + min(zs)) / 2))
@@ -228,7 +230,10 @@ def add_face_hair(context, rig, colour=(0.12, 0.07, 0.04)):
             up = (Vector((0, 0, 1)) - normal * normal.z).normalized()
             half = 0.5 * r * (0.95 - 0.55 * u)
             lift = normal * 0.0012
-            rows.append((bm.verts.new(at + lift - up * half), bm.verts.new(at + lift + up * half)))
+            # a little wider than the hairs themselves: the texture's transparent margin softens the outline
+            pair = (bm.verts.new(at + lift - up * half * 1.35), bm.verts.new(at + lift + up * half * 1.35))
+            brow_uv[pair[0]], brow_uv[pair[1]] = (u, 0.0), (u, 1.0)
+            rows.append(pair)
         for (a, b), (c, d) in zip(rows, rows[1:]):
             brow_faces.append(bm.faces.new((a, c, d, b)))
         # ---- the lashes: a fringe on the upper lid's edge, out and up, shorter towards the corners. The edge is found
@@ -263,19 +268,23 @@ def add_face_hair(context, rig, colour=(0.12, 0.07, 0.04)):
     mesh = bpy.data.meshes.new("FaceHair")
     for f in lash_faces:
         f.material_index = 1
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in brow_faces:
+        for corner in f.loops:
+            corner[uv].uv = brow_uv.get(corner.vert, (0.0, 0.0))
     bm.to_mesh(mesh)
     bm.free()
     for poly in mesh.polygons:
         poly.use_smooth = True
-    for name, tint in (("GLA_Brows_" + rig.name, dark), ("GLA_Lashes_" + rig.name, (0.015, 0.012, 0.01))):
-        mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-        mat.use_nodes = True
-        mat.use_backface_culling = False
-        bsdf = mat.node_tree.nodes.get("Principled BSDF")
-        bsdf.inputs["Base Color"].default_value = tuple(tint) + (1.0,)
-        bsdf.inputs["Roughness"].default_value = 0.7
-        mat.diffuse_color = tuple(tint) + (1.0,)
-        mesh.materials.append(mat)
+    mesh.materials.append(_alpha_material("GLA_Brows_" + rig.name, _brow_rgba(dark), dark))
+    lashes = bpy.data.materials.get("GLA_Lashes_" + rig.name) or bpy.data.materials.new("GLA_Lashes_" + rig.name)
+    lashes.use_nodes = True
+    lashes.use_backface_culling = False
+    bsdf = lashes.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (0.015, 0.012, 0.01, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.7
+    lashes.diffuse_color = (0.015, 0.012, 0.01, 1.0)
+    mesh.materials.append(lashes)
     obj = bpy.data.objects.new("FaceHair", mesh)
     obj["gla_part"] = "FaceHair"
     for collection in rig.users_collection:
@@ -366,11 +375,17 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
             continue
         out = Vector((start.x, start.y - centre_y, 0.0))
         out = out.normalized() if out.length > 1e-6 else Vector((0, 1, 0))
+        if style in ('LONG', 'WAIST'):
+            end += 0.05                                   # the shell stops short: the strands make the ends
         column = [made[v]]
         for k in range(1, rows + 1):
             t = k / rows
             p = Vector((start.x, start.y, start.z + (end - start.z) * t)) + out * (0.012 * t)
-            column.append(bm.verts.new(skin.outside(p, thick)))
+            if style in ('LONG', 'WAIST'):
+                # long hair gathers behind the back as it falls instead of spreading over the shoulders
+                p.x = start.x * (1.0 - 0.22 * _smoothstep(0.0, 0.6, t))
+                p.y = max(p.y, start.y + (centre_y + 0.08 - start.y) * _smoothstep(0.0, 0.5, t) * (1 if start.y < centre_y + 0.08 else 0))
+            column.append(bm.verts.new(skin.clear(p, thick)))
         columns.append(column)
     for i in range(len(loop)):
         a, b = columns[i], columns[(i + 1) % len(loop)]
@@ -484,11 +499,39 @@ def _strands_rgba(colour, seed, size=512):
     return rgba[::-1].astype(np.float32)                  # Blender stores the bottom row first
 
 
-def _card_material(name, colour, seed):
-    """The strands' texture, cut out by its alpha (exported to glTF as an alpha mask), seen from both sides."""
-    size = 512
-    image = bpy.data.images.get(name + "_Strands") or bpy.data.images.new(name + "_Strands", size, size, alpha=True)
-    image.pixels.foreach_set(_strands_rgba(colour, seed, size).ravel())
+def _brow_rgba(colour, seed=3, width=256, height=64):
+    """Short hairs along a brow (u: from the nose outwards, v: bottom to top): upright and dense at the inner end,
+    lying along the brow and thinning out towards the temple, the band narrowing outwards. -> RGBA rows, bottom first."""
+    rng = np.random.default_rng(seed)
+    shown = np.clip(np.array(colour), 0, 1) ** (1 / 2.2)
+    rgb = np.zeros((height, width, 3), np.float32)
+    alpha = np.zeros((height, width), np.float32)
+    ys, xs = np.mgrid[0:height, 0:width]
+    for _ in range(260):
+        u = rng.random() ** 1.3                           # more hairs at the inner end
+        half = 0.38 - 0.2 * u                             # the band's half height, in v
+        v = 0.5 + rng.uniform(-half, half) * 0.8
+        angle = math.radians(75 - 95 * min(1.0, u * 1.4) + rng.uniform(-12, 12))
+        length = rng.uniform(9, 18)
+        x0, y0 = u * (width - 1), v * (height - 1)
+        dx, dy = math.cos(angle) * length, math.sin(angle) * length
+        # distance of every pixel from the segment
+        t = np.clip(((xs - x0) * dx + (ys - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        dist = np.hypot(xs - (x0 + t * dx), ys - (y0 + t * dy))
+        a = np.clip(1.1 - dist, 0, 1) * (1.0 - 0.5 * t)    # thinner towards the tip
+        better = a > alpha
+        alpha = np.where(better, a, alpha)
+        rgb = np.where(better[:, :, None], (shown * rng.uniform(0.75, 1.2))[None, None, :], rgb)
+    return np.concatenate([np.clip(rgb, 0, 1), alpha[:, :, None]], axis=2).astype(np.float32)
+
+
+def _alpha_material(name, rgba, colour):
+    """A material from an RGBA texture, cut out by its alpha (exported to glTF as an alpha mask), seen from both sides."""
+    height, width = rgba.shape[:2]
+    image = bpy.data.images.get(name + "_Tex") or bpy.data.images.new(name + "_Tex", width, height, alpha=True)
+    if tuple(image.size) != (width, height):
+        image.scale(width, height)
+    image.pixels.foreach_set(rgba.ravel())
     image.alpha_mode = 'STRAIGHT'
     image.pack()
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
@@ -516,6 +559,11 @@ def _card_material(name, colour, seed):
     return mat
 
 
+def _card_material(name, colour, seed):
+    """The strands' texture, cut out by its alpha, seen from both sides."""
+    return _alpha_material(name, _strands_rgba(colour, seed, 512), colour)
+
+
 def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin, seed):
     """Strips of strands over the cap, each from a root on the scalp along the way the hair grows: away from the crown
     and lying on the head for short hair, then falling for a bob or long hair, towards the tie for a ponytail or a bun,
@@ -541,6 +589,8 @@ def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin
         lift = 0.0015 + 0.004 * (k / len(picks))          # later cards lie a little higher: layers
         start, normal = on_shell(root, lift)
         aim = (gather - start) if gather is not None else (start - crown)
+        if style in ('LONG', 'WAIST', 'BOB') and gather is None and start.z < crown.z - 0.03:
+            aim = aim + Vector((0.0, 0.12, 0.0))          # long hair at the sides goes back behind the ears, not over the face
         flow = aim - normal * aim.dot(normal)
         if flow.length < 1e-4:
             flow = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0))
@@ -550,7 +600,7 @@ def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin
         if gather is not None:
             length = max(0.02, (gather - start).length * 0.95)
         elif falls is not None:
-            length = (start.z - falls) + 0.02
+            length = (start.z - falls) + rng.uniform(-0.03, 0.07)   # uneven ends, most below the shell
         else:
             length = rng.uniform(0.045, 0.07)
         if abs(angle) < math.radians(60) and gather is None:
@@ -562,8 +612,15 @@ def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin
         for i in range(steps):
             hang = 0.15 if falls is None and gather is None else 0.5
             d = d + down * hang * (i + 1) / steps
+            if style in ('LONG', 'WAIST') and p.z < chin:
+                d = d + Vector((-p.x * 0.5, 0.3, 0.0))            # off the shoulders and a little together, onto the back
             d = (d - normals[-1] * d.dot(normals[-1])).normalized()     # along the surface
-            nxt, n = on_shell(p + d * step, lift)
+            want = p + d * step
+            at, _n, _i, _d = shell.find_nearest(want)
+            if falls is not None and want.z < chin and at is not None and (want - at).length > lift + 0.012 and want.z < at.z:
+                nxt, n = skin.clear(want, thick), normals[-1]     # below the end of the shell: hanging free
+            else:
+                nxt, n = on_shell(want, lift)
             if (nxt - p).length > 1e-6:
                 d = (nxt - p).normalized()
             points.append(nxt)
