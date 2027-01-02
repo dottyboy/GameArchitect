@@ -543,7 +543,8 @@ _sk = addon.find_skeleton(bpy.context)
 bpy.ops.object.gla_skel_generate()
 _model = bpy.data.objects[_sk["gla_model"]]
 _model.location = (5.0, 3.0, 0.0)
-_glb = _tempfile.mktemp(suffix=".glb")
+_glb_dir = _tempfile.mkdtemp()                  # a private folder: no name another process could take first
+_glb = os.path.join(_glb_dir, "tank.glb")
 _res = bpy.ops.object.gla_skel_export(filepath=_glb)
 with open(_glb, "rb") as _f:
     _raw = _f.read()
@@ -559,6 +560,7 @@ check("Export .glb: the model sits at the origin in the file and stays where it 
 check("Export .glb: no name ends in _wheel (Godot would turn it into a VehicleWheel3D on import)",
       not any(_re.sub(r"[\d.\s]+$", "", n).lower().endswith(("_wheel", "-wheel")) for n in _names), str(_names))
 import os as _os
-_os.remove(_glb)
+import shutil as _shutil
+_shutil.rmtree(_glb_dir, ignore_errors=True)
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
