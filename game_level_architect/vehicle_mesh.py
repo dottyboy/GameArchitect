@@ -340,7 +340,7 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True)
             add(name, pos, _band(size, span, w), (0.05, 0.05, 0.05))
             total = max(2, s['roadwheels'])
             for k in range(total):
-                add_child("%s_Wheel%d" % (name, k + 1), name, pos + Vector((0, -span / 2 + span * k / (total - 1), 0)), _wheel(size * 0.85, w * 0.8, 14), _STEEL)
+                add_child("%s_RoadWheel%d" % (name, k + 1), name, pos + Vector((0, -span / 2 + span * k / (total - 1), 0)), _wheel(size * 0.85, w * 0.8, 14), _STEEL)
         elif kind == 'SKI':
             half = size
             w = max(0.1, half * 0.2)
@@ -356,7 +356,7 @@ def design_parts(stations, sockets, colour=(0.55, 0.05, 0.04), glass_bands=True)
                            *[_box(sx * gauge / 2 - 0.04, sx * gauge / 2 + 0.04, -axle, axle, size * 0.75, size * 0.95) for sx in (-1, 1)])
             add(name, pos, frame, _STEEL)
             for k, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1):
-                add_child("%s_Wheel%d" % (name, k), name, pos + Vector((sx * gauge / 2, sy * axle, 0)), _wheel(size, size * 0.3, 16), _TYRE)
+                add_child("%s_RailWheel%d" % (name, k), name, pos + Vector((sx * gauge / 2, sy * axle, 0)), _wheel(size, size * 0.3, 16), _TYRE)
         elif kind == 'LEG':
             a = size * 0.534
             d = a * 0.35

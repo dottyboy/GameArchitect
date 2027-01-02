@@ -26,9 +26,13 @@ func _initialize() -> void:
 	var map: RID = region.get_navigation_map()
 	NavigationServer3D.map_set_cell_size(map, 0.25)
 	NavigationServer3D.map_set_cell_height(map, 0.25)
-	for i: int in 10:
-		await physics_frame
 	var spawn: Vector3 = level.get_node("PlayerSpawn").position
+	# the map is built in the background (Godot 4.7): wait until it knows the floor under the spawn, not a fixed number of frames
+	for i: int in 180:
+		await process_frame
+		var near: Vector3 = NavigationServer3D.map_get_closest_point(map, spawn)
+		if Vector2(near.x - spawn.x, near.z - spawn.z).length() < 1.0:
+			break
 	var targets: Array = [level.get_node("Exit")]
 	for holder: String in ["Keys", "Enemies", "Loot"]:
 		targets.append_array(level.get_node(holder).get_children())
@@ -54,5 +58,55 @@ func _initialize() -> void:
 		model.aim(tank, PI / 2.0)
 		check("vehicle: the turret turns", tip.call().x > muzzle.global_position.x + 1.9, str(tip.call()))
 		check("vehicle: team colour is replaced", model.set_team_colour(tank, Color.BLUE) > 0)
+	await _drive_tests()
 	print("GODOT ADDON OK" if failed == 0 else "GODOT ADDON FAILED: %d" % failed)
 	quit(failed)
+
+
+## Each drive_*.glb becomes a GlaVehicle on flat ground: it settles on its wheels, drives forward (+Z) and turns left.
+func _drive_tests() -> void:
+	var ground := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var plane := BoxShape3D.new()
+	plane.size = Vector3(400, 2, 400)
+	floor_shape.shape = plane
+	floor_shape.position.y = -1.0
+	ground.add_child(floor_shape)
+	root.add_child(ground)
+	var vehicle_script: GDScript = load("res://addons/gla_import/gla_vehicle.gd")
+	for glb: String in ["tank", "drive_car", "drive_sedan", "drive_v_tank", "drive_truckcab"]:
+		if not FileAccess.file_exists("res://%s.glb" % glb):
+			check(glb + ": exported", false, "missing")
+			continue
+		var error: String = vehicle_script.save_scene("res://%s.glb" % glb, "res://%s.tscn" % glb)
+		check(glb + ": becomes a drivable scene", error == "", error)
+		var car: VehicleBody3D = (load("res://%s.tscn" % glb) as PackedScene).instantiate()
+		car.position = Vector3(0, 0.3, 0)
+		root.add_child(car)
+		var kind: String = car.drive_kind
+		check(glb + ": wheels found (%s, %d)" % [kind, car.drive_wheels.size()], car.drive_wheels.size() >= 4)
+		for i: int in 90:
+			await physics_frame
+		var upright: bool = car.global_basis.y.y > 0.95
+		var wheel_mesh: MeshInstance3D = car.drive_wheels[0].get_child(0) as MeshInstance3D
+		var wheel_low: float = (wheel_mesh.global_transform * wheel_mesh.get_aabb()).position.y
+		check(glb + ": settles upright, wheels on the ground", upright and absf(wheel_low) < 0.15 and car.linear_velocity.length() < 0.3,
+				"up %.2f, wheel bottom %.2f, speed %.2f" % [car.global_basis.y.y, wheel_low, car.linear_velocity.length()])
+		var start: Vector3 = car.global_position
+		for i: int in 120:
+			car.drive(1.0)
+			await physics_frame
+		var moved: Vector3 = car.global_position - start
+		check(glb + ": drives forward (+Z)", moved.z > 3.0 and absf(moved.x) < moved.z * 0.2 and car.global_basis.y.y > 0.9, str(moved))
+		var heading: float = atan2(car.global_basis.z.x, car.global_basis.z.z)
+		var turned: float = 0.0
+		for i: int in 150:
+			car.drive(0.6 if kind == "wheeled" else 0.0, 1.0)
+			await physics_frame
+			var now: float = atan2(car.global_basis.z.x, car.global_basis.z.z)
+			turned += wrapf(now - heading, -PI, PI)
+			heading = now
+		check(glb + ": turns left (%s)" % ("front wheels" if kind == "wheeled" else "tracks, on the spot"), turned > 0.3 and car.global_basis.y.y > 0.9,
+				"%.2f rad" % turned)
+		car.queue_free()
+		await physics_frame

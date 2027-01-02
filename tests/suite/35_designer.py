@@ -76,7 +76,7 @@ _low = lambda name: _world_low(bpy.data.objects[name])
 addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'TRACKED'))
 check("Designer tracked: two tracks with two sprockets each, resting on the ground",
       sorted(o.name for o in bpy.data.objects if o.name.startswith("Track_") and "Wheel" not in o.name) == ["Track_L1", "Track_R1"]
-      and bpy.data.objects["Track_L1_Wheel2"].parent.name == "Track_L1" and abs(_low("Track_L1")) < 1e-3 and abs(_low("Track_R1")) < 1e-3,
+      and bpy.data.objects["Track_L1_RoadWheel2"].parent.name == "Track_L1" and abs(_low("Track_L1")) < 1e-3 and abs(_low("Track_R1")) < 1e-3,
       "%.3f" % _low("Track_L1"))
 _tl, _tr = bpy.data.objects["Track_L1"], bpy.data.objects["Track_R1"]
 check("Designer tracked: the track length comes from gla_length", max(v.co.y for v in _tl.data.vertices) - min(v.co.y for v in _tl.data.vertices) > 5.3)
@@ -90,7 +90,7 @@ for _o in list(bpy.data.objects):
 addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'RAILCAR'))
 _rw = [o for o in bpy.data.objects if o.name.startswith("Bogie_") and "Wheel" in o.name]
 check("Designer rail car: two bogies with four wheels each on the rails (1.435 m apart), and two couplings",
-      len(_rw) == 8 and all(abs(_world_low(w)) < 1e-3 for w in _rw) and abs(abs(bpy.data.objects["Bogie_C1_Wheel1"].location.x) - 1.435 / 2) < 1e-3
+      len(_rw) == 8 and all(abs(_world_low(w)) < 1e-3 for w in _rw) and abs(abs(bpy.data.objects["Bogie_C1_RailWheel1"].location.x) - 1.435 / 2) < 1e-3
       and sum(o.name.startswith("Coupling_") for o in bpy.data.objects) == 2, "%d wheels" % len(_rw))
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
@@ -147,7 +147,7 @@ for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 addon.build_design(bpy.context, addon.new_skeleton(bpy.context, 'V_TANK'))
 check("Classic tank as a skeleton: two tracks with five wheels each on the ground, a turret that carries the gun",
-      "Track_L1_Wheel5" in bpy.data.objects and "Track_L1_Wheel6" not in bpy.data.objects and abs(_world_low(bpy.data.objects["Track_L1"])) < 1e-2
+      "Track_L1_RoadWheel5" in bpy.data.objects and "Track_L1_RoadWheel6" not in bpy.data.objects and abs(_world_low(bpy.data.objects["Track_L1"])) < 1e-2
       and bpy.data.objects["Gun_C1"].parent.name == "Turret_C1" and bpy.data.objects["Turret_C1"].location.z > 0.9)
 _g = bpy.data.objects["Gun_C1"]
 check("Classic tank: the barrel points forward (-Y), about 3.2 m long", min(v.co.y for v in _g.data.vertices) < -3.1 and max(v.co.y for v in _g.data.vertices) < 0.01)
@@ -209,6 +209,7 @@ for _o in list(bpy.data.objects):
 
 # save and load a skeleton
 import json as _json
+import re as _re
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)
 _sk = addon.new_skeleton(bpy.context, 'RAILCAR')
@@ -528,5 +529,36 @@ except Exception as _exc:  # noqa
     print("   draw error:", repr(_exc))
 check("Designer: the Models panel draws", _drew and "object.gla_skel_generate" in str(_log["ops"]), str(_log["ops"])[:200])
 scene.gla_mode, scene.gla_model_kind = 'LEVEL', 'HUMANOID'
+for _o in list(bpy.data.objects):
+    bpy.data.objects.remove(_o, do_unlink=True)
+
+# Export .glb: only the generated model goes out, with names Godot's importer leaves alone
+import json as _json
+import re as _re
+import struct as _struct
+import tempfile as _tempfile
+scene.gla_skel_preset = 'V_TANK'
+bpy.ops.object.gla_skel_new()
+_sk = addon.find_skeleton(bpy.context)
+bpy.ops.object.gla_skel_generate()
+_model = bpy.data.objects[_sk["gla_model"]]
+_model.location = (5.0, 3.0, 0.0)
+_glb = _tempfile.mktemp(suffix=".glb")
+_res = bpy.ops.object.gla_skel_export(filepath=_glb)
+with open(_glb, "rb") as _f:
+    _raw = _f.read()
+_n = _struct.unpack_from("<I", _raw, 12)[0]
+_gl = _json.loads(_raw[20:20 + _n])
+_names = [n.get("name", "") for n in _gl.get("nodes", [])]
+_root = next(n for n in _gl["nodes"] if n.get("name") == _model.name)
+check("Export .glb: the model goes out (body, turret, gun, tracks with road wheels), not the skeleton",
+      _res == {'FINISHED'} and "Body" in _names and "Gun_C1" in _names and "Track_L1_RoadWheel1" in _names
+      and not any(n.startswith(("Station", "Skeleton")) and n != _model.name for n in _names), str(_names)[:300])
+check("Export .glb: the model sits at the origin in the file and stays where it was in the scene",
+      all(abs(v) < 1e-6 for v in _root.get("translation", [0, 0, 0])) and tuple(_model.location) == (5.0, 3.0, 0.0), str(_root.get("translation")))
+check("Export .glb: no name ends in _wheel (Godot would turn it into a VehicleWheel3D on import)",
+      not any(_re.sub(r"[\d.\s]+$", "", n).lower().endswith(("_wheel", "-wheel")) for n in _names), str(_names))
+import os as _os
+_os.remove(_glb)
 for _o in list(bpy.data.objects):
     bpy.data.objects.remove(_o, do_unlink=True)

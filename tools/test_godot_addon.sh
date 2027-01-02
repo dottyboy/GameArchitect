@@ -17,6 +17,16 @@ sys.path.insert(0, "$ROOT")
 import game_level_architect as g
 g.register()
 g.export_vehicle(bpy.context, g.build_vehicle(bpy.context, 'TANK'), "$WORK/tank.glb")
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+g.export_vehicle(bpy.context, g.build_vehicle(bpy.context, 'CAR'), "$WORK/drive_car.glb")
+for preset in ('SEDAN', 'V_TANK', 'TRUCKCAB'):                   # drawn vehicles, as Export .glb writes them
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    bpy.context.scene.gla_skel_preset = preset
+    bpy.ops.object.gla_skel_new()
+    bpy.ops.object.gla_skel_generate()
+    bpy.ops.object.gla_skel_export(filepath="$WORK/drive_%s.glb" % preset.lower())
 PY
 "$BLENDER" -b --factory-startup -P "$WORK/tank.py" > /dev/null
 "$GODOT" --headless --path "$WORK" --import > /dev/null 2>&1

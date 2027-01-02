@@ -301,6 +301,51 @@ class OBJECT_OT_GLASkeletonSave(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def export_design(context, skel, path):
+    """Writes the generated model of `skel` (not the skeleton) to a .glb at the origin, front towards +Z in Godot.
+    Wheels are Wheel_*, a track's road wheels Track_*_RoadWheel* (not *_Wheel<n>: Godot's importer reads a name ending
+    in "_wheel" as a hint and makes a VehicleWheel3D of it), so GlaVehicle in Godot can drive it."""
+    model = bpy.data.objects.get(skel.get("gla_model", "")) if skel is not None else None
+    if model is None:
+        raise ValueError("Generate the vehicle first")
+    tree = [model] + list(model.children_recursive)
+    for obj in context.view_layer.objects:
+        obj.select_set(obj in tree)
+    context.view_layer.objects.active = model
+    at = model.location.copy()
+    model.location = (0, 0, 0)
+    try:
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_animations=False)
+    finally:
+        model.location = at
+    return model
+
+
+class OBJECT_OT_GLASkeletonExport(bpy.types.Operator):
+    """Export the generated vehicle as a .glb; in Godot, Make drivable vehicle turns it into a VehicleBody3D"""
+    bl_idname = "object.gla_skel_export"
+    bl_label = "Export .glb"
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default="*.glb", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        if not self.filepath:
+            root = find_skeleton(context)
+            self.filepath = bpy.path.clean_name(root.name if root else "vehicle").lower() + ".glb"
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        path = bpy.path.ensure_ext(bpy.path.abspath(self.filepath), ".glb")
+        try:
+            export_design(context, find_skeleton(context), path)
+        except (ValueError, RuntimeError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Exported %s" % path)
+        return {'FINISHED'}
+
+
 class OBJECT_OT_GLASkeletonLoad(bpy.types.Operator):
     """Load a saved skeleton at the 3D cursor"""
     bl_idname = "object.gla_skel_load"
@@ -462,6 +507,7 @@ def _draw_designer(layout, scene):
     big = layout.row()
     big.scale_y = 1.4
     big.operator("object.gla_skel_generate", icon='AUTO')
+    layout.operator("object.gla_skel_export", icon='EXPORT')
     body = _section(layout, "GLA_design_picture", "From a picture", 'IMAGE_DATA', default_closed=True)
     if body is not None:
         col = body.column(align=True)
@@ -489,7 +535,7 @@ def _draw_designer(layout, scene):
         _draw_rails(body, scene)
 
 
-DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonView, OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
+DESIGNER_CLASSES = (OBJECT_OT_GLASkeletonExport, OBJECT_OT_GLASkeletonView, OBJECT_OT_GLAChainBuild, OBJECT_OT_GLAChainAdd, OBJECT_OT_GLASkeletonRandom, OBJECT_OT_GLASkeletonSave, OBJECT_OT_GLASkeletonLoad, OBJECT_OT_GLASkeletonPicture, OBJECT_OT_GLASkeletonNew, OBJECT_OT_GLASkeletonStation, OBJECT_OT_GLASkeletonSocket, OBJECT_OT_GLASkeletonGenerate)
 
 
 DESIGNER_PROPS = {

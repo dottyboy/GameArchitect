@@ -11,3 +11,12 @@ The nodes are ordinary ones in groups `gla_player_spawn`, `gla_exit`, `gla_enemy
 **Navmesh:** baked for an agent of radius 0.5 m and height 1.75 m. The default step stairs are too high for it: use the *Ramp* stair style for levels with floors. Locked doors are not cut out of the navmesh.
 
 **Models** (`GlaModel`): `loop_animations(character)`, and for vehicles `aim(vehicle, yaw, elevation)`, `roll(vehicle, metres)`, `set_team_colour(vehicle, colour)`.
+
+**Drivable vehicles** (`GlaVehicle`, a VehicleBody3D): in Blender, Draw a Vehicle's **Export .glb** (or Models → Vehicle's export) writes the model; in Godot, *Project > Tools > Make drivable vehicle from .glb...* saves `<name>_drivable.tscn` next to it. When the scene starts, the vehicle finds its wheels by name and makes the rest:
+
+- `Wheel_*` are wheels: the front axle steers, every wheel drives. `*RoadWheel*` (and `Wheel_*` beside a `Track_*`) are a track's road wheels: it steers by turning on the spot, at *Track Turn Degrees* a second. `*RailWheel*` are a bogie's wheels.
+- `Body` / `Hull` is the collision box, set on the axles so that the wheels meet the ground. The mass comes from its size, the centre of mass sits at axle height.
+- `drive(throttle, steer, brake)` each physics frame from your own code (steer positive is left), or tick **Player Controlled** for the arrow keys and ui_accept as the brake. *Engine Power*, *Top Speed* and *Max Steer Degrees* are in the inspector.
+
+A vehicle with no wheels (a walker, a hover pad, a boat) gets its box and mass but does not drive; `drive_kind` is then empty.
+

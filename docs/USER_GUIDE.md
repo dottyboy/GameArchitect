@@ -615,6 +615,7 @@ Instead of choosing a kind, you draw the vehicle and the shell is built around i
 3. Shape it. The **boxes** are cross-sections: stretch them with S (width, height) and move them with G (along the length, up and down); the front is -Y. Select a box and the panel shows its **Roundness** (2 is an oval, 8 almost a rectangle). **Add Station** adds a box at the 3D cursor, shaped like the shell is there.
 4. Add parts. Choose a kind of point and press **Add Point** (it goes to the 3D cursor). Select a point and the panel shows its **Size** and its own settings, and whether it is **also on the other side** (points left of the centre line are mirrored to the right).
 5. The colour next to **Live** is the paint. It is a vertex colour, so **Game-Ready** exports the model as it is.
+6. **Export .glb** writes the model (not the skeleton) at the origin, front towards +Z in Godot. In Godot, *Project > Tools > Make drivable vehicle from .glb...* turns it into a vehicle you can drive: see the Godot addon's README.
 
 **Starting skeletons:** sports car, sedan, bus, airboat, tracked, snow sled, rail car, walker, hover wedge, steam wagon, franken, mole, airplane, seaplane, submarine, helicopter, a drill-plane-submarine, a locomotive, truck cab, trailer, caravan, and the nine classic vehicles of Models → Vehicle (tank, armoured carrier, jeep, truck, artillery, anti-aircraft, rocket launcher, van, tractor).
 

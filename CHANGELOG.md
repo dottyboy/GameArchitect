@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Drivable vehicles in Godot**: Draw a Vehicle has **Export .glb**, and the Godot addon a new **Make drivable vehicle from .glb...** (Project > Tools). The scene it saves is a `GlaVehicle` (VehicleBody3D) that finds the wheels itself: cars steer with the front axle, tracked vehicles turn on the spot, every wheel drives; `drive(throttle, steer, brake)` or the arrow keys. Drawn vehicles and the Models vehicles alike. A track's road wheels are now `Track_*_RoadWheel<n>` and a bogie's `Bogie_*_RailWheel<n>`: Godot's importer took the old `*_Wheel<n>` names as a hint and made loose VehicleWheel3D nodes of them.
+- **Godot addon test**: the navmesh check waits until Godot 4.7 has built the map in the background (it used to fail on every target).
 - **Ready to be an extension**: the package has a `blender_manifest.toml`, and `build_package.sh` also builds an extension zip (Blender 4.2+), checked by Blender itself. It installs and works as an extension on 4.2, 5.2 and 5.3. It is not published on extensions.blender.org yet; the ordinary zip is unchanged.
 
 ## 0.80.0 — valid meshes, quieter reports
