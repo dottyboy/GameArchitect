@@ -24,7 +24,7 @@ BOTTOM_ITEMS = (('NONE', "No bottom", ""), ('UNDERWEAR', "Underwear", "Briefs"),
 FEET_ITEMS = (('NONE', "Barefoot", ""), ('SHOES', "Shoes", ""), ('BOOTS', "Boots", "Up the shin"))
 # thickness off the skin: the order of the layers
 _GAP = {'UNDERWEAR': 0.002, 'SHORTS': 0.006, 'TROUSERS': 0.006, 'SKIRT': 0.005, 'TSHIRT': 0.009, 'SHIRT': 0.009,
-        'COAT': 0.018, 'SHOES': 0.006, 'BOOTS': 0.012}
+        'COAT': 0.018, 'SHOES': 0.005, 'BOOT_FOOT': 0.007, 'BOOT_SHAFT': 0.011}
 
 
 def _landmarks(rig):
@@ -52,9 +52,11 @@ def _field(kind, m):
         return lambda co: min(top - co.z, co.z - low)
     if kind == 'SKIRT':
         return lambda co: min(m["hips"] + 0.05 - co.z, co.z - (m["upleg"] - 0.02))
-    if kind in ('SHOES', 'BOOTS'):
-        top = m["ankle"] + 0.015 if kind == 'SHOES' else m["knee"] - 0.12
+    if kind in ('SHOES', 'BOOT_FOOT'):                    # the foot below the ankle (a boot's shaft overlaps it)
+        top = m["ankle"] + 0.015
         return lambda co: top - co.z
+    if kind == 'BOOT_SHAFT':                              # from the ankle up the shin, following the leg
+        return lambda co: min(m["knee"] - 0.12 - co.z, co.z - (m["ankle"] - 0.005))
     raise ValueError(kind)
 
 
@@ -106,7 +108,7 @@ def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None):
                 made[v] = nv
     for face in keep:
         out.faces.new([made[v] for v in face.verts])
-    if kind in ('SHOES', 'BOOTS'):
+    if kind in ('SHOES', 'BOOT_FOOT'):
         # a shoe is one shape around the foot, not five toes: the hull of each foot, open at the top, lifted off it
         top_z = max(v.co.z for v in out.verts)
         for side in (1.0, -1.0):
@@ -195,7 +197,23 @@ def dress(context, rig, top='NONE', bottom='NONE', feet='NONE', colours=None):
                               (top, 'top', m["knee"] + 0.02 if top == 'COAT' else None)):
         if kind == 'NONE':
             continue
-        obj = _garment(context, rig, pieces, skin, kind, colours.get(slot, (0.2, 0.2, 0.25)), m, falls)
+        colour = colours.get(slot, (0.2, 0.2, 0.25))
+        if kind == 'BOOTS':                               # a shaft that follows the leg on a shoe-like foot, one object
+            obj = _garment(context, rig, pieces, skin, 'BOOT_SHAFT', colour, m)
+            foot = _garment(context, rig, pieces, skin, 'BOOT_FOOT', colour, m)
+            if obj is not None and foot is not None:
+                bm = bmesh.new()
+                bm.from_mesh(obj.data)
+                bm.from_mesh(foot.data)
+                bm.to_mesh(obj.data)
+                bm.free()
+                mesh = foot.data
+                bpy.data.objects.remove(foot, do_unlink=True)
+                bpy.data.meshes.remove(mesh)
+                obj.name = obj.data.name = obj["gla_part"] = "Cloth_Boots"
+                obj["gla_cloth"] = 'BOOTS'
+        else:
+            obj = _garment(context, rig, pieces, skin, kind, colour, m, falls)
         if obj is not None:
             made.append(obj)
     context.view_layer.update()

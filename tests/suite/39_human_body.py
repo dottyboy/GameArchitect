@@ -120,6 +120,16 @@ else:
     with open(_glb, "rb") as _f:
         _raw = _f.read()
     _gl = _json.loads(_raw[20:20 + _struct.unpack_from("<I", _raw, 12)[0]])
+    _eye_z = max(v.co.z for v in bpy.data.objects["Eye_L"].data.vertices)
+    _before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=_glb)
+    _new = [o for o in bpy.data.objects if o not in _before]
+    _eye_in = next((o for o in _new if o.name.startswith("Eye_L") and o.type == 'MESH'), None)
+    _eye_at = max((_eye_in.matrix_world @ v.co).z for v in _eye_in.data.vertices) if _eye_in else -1
+    for _o in _new:
+        bpy.data.objects.remove(_o, do_unlink=True)
+    check("Human: the eyes are still in the head after a GLB round trip (skinned meshes keep no placement of their own)",
+          bpy.data.objects["Eye_L"].location.length < 1e-6 and abs(_eye_at - _eye_z) < 0.01, "%.3f vs %.3f" % (_eye_at, _eye_z))
     check("Human: exports as one skinned GLB with its animation", len(_gl.get("skins", [])) >= 1 and any(a.get("name") == "swing" for a in _gl.get("animations", []))
           and "Body" in [n.get("name") for n in _gl["nodes"]], str([a.get("name") for a in _gl.get("animations", [])]))
     scene.frame_set(1)

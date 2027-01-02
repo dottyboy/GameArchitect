@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Human body, polished after trying all 116 clips of a Mixamo library on dressed men and women** (no reversed knees, no hand in the trunk, nothing under the floor, every bone following the source):
+  - **Boots** are a shaft that follows the calf and ankle on a shoe-shaped foot, no longer one block around the shin and foot.
+  - **Fingers** are brought together in the rest pose (MPFB spreads them wide, and the animations kept that spread); the thumb stays.
+  - **Eyes** have their vertices in the character's space: a game ignores a skinned mesh's own placement, so the eyes could have ended up at the character's feet.
+  - `tools/check_human_animations.py` runs these checks (and makes thumbnails) for any animation library.
+
 ## 0.82.0 — human body with hair and clothes
 
 - **Human body for the Humanoid generator**: **Body: Human (MPFB)** makes one skinned human body with eyes, from the free MPFB extension's sliders (gender, age, muscle, weight, height, proportions, cup size, firmness), on the same Mixamo skeleton in T-pose as the action figure, so the animation libraries and the export work on it unchanged. The joints are placed in the body (ball of the foot, collarbones, finger joints inside, continuous chains, exact symmetry), adapted from our own character tool; MPFB is not shipped with the add-on, the panel says where to get it. The action figure stays as the other body.

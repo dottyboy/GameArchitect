@@ -179,7 +179,10 @@ def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
     top = bones[HEAD].tail_local.z
     neck = bones[HEAD].head_local.z
     eyes = [c for c in rig.children if c.name.startswith("Eye_")]
-    eye = sum((e.location.z for e in eyes), 0.0) / len(eyes) if eyes else neck + 0.48 * (top - neck)
+    def centre_z(e):                                      # the eyes' vertices are in the character's space
+        zs = [v.co.z for v in e.data.vertices]
+        return (max(zs) + min(zs)) / 2
+    eye = sum(centre_z(e) for e in eyes) / len(eyes) if eyes else neck + 0.48 * (top - neck)
     chin = eye - 0.52 * (eye - neck) - 0.03
     group = head_piece.vertex_groups.get(HEAD)
     hv = [v for v in head_piece.data.vertices if any(g.group == group.index and g.weight > 0.5 for g in v.groups)]

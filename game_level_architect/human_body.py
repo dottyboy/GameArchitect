@@ -25,6 +25,9 @@ HUMAN_SLIDERS = (("gender", "Gender (female - male)", 1.0), ("age", "Age", 0.5),
                  ("cupsize", "Cup size", 0.5), ("firmness", "Firmness", 0.5))
 
 
+FINGER_CLOSE = 0.7                                       # how far the spread fingers close towards the middle one
+
+
 class MPFBMissing(ValueError):
     pass
 
@@ -176,6 +179,26 @@ def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 
                 along = (wm.to_3x3() @ (pose_bone.tail - pose_bone.head)).normalized()
                 outward = 1.0 if (wm @ pose_bone.head).x > 0 else -1.0
                 turn = along.rotation_difference(Vector((outward, 0, 0))).to_matrix().to_4x4()
+                m = wm @ pose_bone.matrix
+                at = m.translation.copy()
+                m.translation = Vector()
+                m = turn @ m
+                m.translation = at
+                pose_bone.matrix = wm.inverted() @ m
+                view_layer.update()
+        # MPFB's hand has its fingers spread wide, and the animations keep the rest pose's spread: bring the index, ring
+        # and little fingers most of the way towards the middle one (the thumb stays), a relaxed open hand
+        for side in ("Left", "Right"):
+            middle = rig.pose.bones.get("mixamorig:%sHandMiddle1" % side)
+            if middle is None:
+                continue
+            towards = (wm.to_3x3() @ (middle.tail - middle.head)).normalized()
+            for finger in ("Index", "Ring", "Pinky"):
+                pose_bone = rig.pose.bones.get("mixamorig:%sHand%s1" % (side, finger))
+                if pose_bone is None:
+                    continue
+                along = (wm.to_3x3() @ (pose_bone.tail - pose_bone.head)).normalized()
+                turn = along.rotation_difference(along.lerp(towards, FINGER_CLOSE).normalized()).to_matrix().to_4x4()
                 m = wm @ pose_bone.matrix
                 at = m.translation.copy()
                 m.translation = Vector()
@@ -337,9 +360,10 @@ def _eye(name, centre, radius):
     for poly in mesh.polygons:                            # the iris looks forward (-Y)
         poly.material_index = 1 if poly.normal.y < -0.8 else 0
         poly.use_smooth = True
-    obj = bpy.data.objects.new(name, mesh)
-    obj.location = centre
-    return obj
+    # the vertices in the character's space and the origin at the character's, like the body: glTF ignores a skinned
+    # mesh's own placement, so an eye placed by its object would end up at the character's feet in a game
+    mesh.transform(Matrix.Translation(centre))
+    return bpy.data.objects.new(name, mesh)
 
 
 # ---- segments: the body cut at its joints into pieces, each still skinned to the skeleton
