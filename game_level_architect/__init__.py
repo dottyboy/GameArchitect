@@ -28,6 +28,7 @@ bl_info = {
 }
 
 import importlib
+import math
 import sys
 
 # Drop submodules left over from an earlier load, so an updated zip takes effect without a restart.
@@ -464,6 +465,10 @@ def register():
         description="Also build one real swinging panel object per ordinary doorway (never for "
                     "Entrance/Exit gates), hinged on its span_min side -- see _build_door_panels"
     )
+    bpy.types.Scene.wfc_door_panel_angle = FloatProperty(
+        name="Panel Angle", subtype='ANGLE', default=0.0, min=0.0, max=math.radians(100.0),
+        description="How far the door panels stand open: 0 is closed, about 30 degrees ajar, 90 wide open. They turn on their hinge, so a game can still swing them"
+    )
     bpy.types.Scene.wfc_upbge_hinge_physics = BoolProperty(
         name="UPBGE Hinge Physics (Experimental)", default=False,
         description="EXPERIMENTAL, off by default: on UPBGE only (silent no-op on stock Blender), "
@@ -787,6 +792,7 @@ def unregister():
     del bpy.types.Scene.wfc_door_style
     del bpy.types.Scene.wfc_door_arch_height
     del bpy.types.Scene.wfc_generate_door_panels
+    del bpy.types.Scene.wfc_door_panel_angle
     del bpy.types.Scene.wfc_upbge_hinge_physics
     del bpy.types.Scene.wfc_torch_chance
     del bpy.types.Scene.wfc_torch_height

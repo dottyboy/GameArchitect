@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Door panels**: **Open** (Stairs & Doors tab) stands the panels open on their hinges, from closed to 100 degrees, so a level no longer looks shut; each panel keeps its angle (`gla_open_angle`) so a game knows where closed is. Panels have a handle.
+
 ## 0.78.0 — live vehicle editing, bridges in every world
 
 - **Generated worlds: bridges**: roads crossed rivers without a bridge almost everywhere (43 of 45 crossings in 24 worlds), because the road search looked at every second map cell and a river is one cell wide. Rivers are now seen whole, so roads avoid them where they can, and every crossing that remains gets a bridge (25 of 25).

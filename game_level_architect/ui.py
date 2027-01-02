@@ -627,6 +627,9 @@ class VIEW3D_PT_GameLevelArchitect(bpy.types.Panel):
         arch_row.prop(scene, "wfc_door_arch_height", text="Arch Height")
         col.separator()
         col.prop(scene, "wfc_generate_door_panels", text="Generate Door Panels")
+        angle_row = col.row(align=True)
+        angle_row.enabled = scene.wfc_generate_door_panels
+        angle_row.prop(scene, "wfc_door_panel_angle", text="Open")
         section = _section(layout, "LA_door_advanced", "Advanced", 'PREFERENCES', default_closed=True)
         if section:
             hinge_row = section.row(align=True)

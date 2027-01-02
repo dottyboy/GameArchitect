@@ -53,7 +53,7 @@ settings without regenerating the blueprint; regenerating Step 1 rebuilds the la
 | 1. **Generate Blueprint** | Setup | The room/corridor/stair layout and the floor mesh (a Geometry Nodes modifier). Map size, room count and size, room shape (Rect / Round / Mixed / Cave), floors, sub-levels per floor, continuous elevation, Corridor Stairs. |
 | 2. **Generate Walls** | Walls | Walls from the blueprint's exposed edges (plain boxes or **Masonry**), Round-room rings, windows. |
 | 3. **Generate Stairs** | Stairs & Doors | Stepped stairs or smooth ramps; straight, L-bent or U-bent stairwells. |
-| 4. **Generate Doors** | Stairs & Doors | Frames wherever a corridor enters a room (Flat / Round / Pointed arch), real swinging panels, Entrance and Exit gates. |
+| 4. **Generate Doors** | Stairs & Doors | Frames wherever a corridor enters a room (Flat / Round / Pointed arch), real swinging panels with a handle (each hinged on its own origin; **Open** sets how far they stand open, 0 closed to 100 degrees), Entrance and Exit gates. |
 | 5. **Generate Props** | Props | Wall torches (a mesh plus a real Point light each) and decoration: crates/barrels/cones or themed furniture. |
 
 **Seeds.** Every generation is seeded and reproducible. Turn *Random Seed* off and note the seed to get the same level back.

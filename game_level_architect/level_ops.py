@@ -469,6 +469,7 @@ class OBJECT_OT_GenerateLevelDoors(bpy.types.Operator):
             panels = _build_door_panels(
                 doorway_records, scene.wfc_door_height, scene.wfc_door_frame_thickness,
                 panel_material, name_prefix, uv_tile_size=scene.wfc_uv_tile_size,
+                open_angle=scene.wfc_door_panel_angle,
             )
             if panels:
                 panels_collection = _get_or_create_collection(DOOR_PANELS_COLLECTION_NAME, context.collection)

@@ -1545,7 +1545,7 @@ def _build_door_mesh(
 
 def _build_door_panels(
     doorway_records, door_height, frame_thickness, door_material, name_prefix,
-    panel_clearance=0.04, panel_thickness_scale=0.4, uv_tile_size=1.0,
+    panel_clearance=0.04, panel_thickness_scale=0.4, uv_tile_size=1.0, open_angle=0.0,
 ):
     """One separate mesh Object per doorway record from
     _find_ordinary_doorways -- unlike every other mesh category in this
@@ -1604,6 +1604,15 @@ def _build_door_panels(
             (7, 6, 2, 3),
             (4, 7, 3, 0),
         ]
+        # a handle near the free edge, through the panel so it shows on both faces
+        if panel_width > 0.3:
+            hx0, hx1 = panel_width - 0.14, panel_width - 0.06
+            hy = half_t + 0.045
+            hz0, hz1 = panel_height * 0.44, panel_height * 0.44 + 0.08
+            base = len(verts)
+            verts += [(hx0, -hy, hz0), (hx1, -hy, hz0), (hx1, hy, hz0), (hx0, hy, hz0),
+                      (hx0, -hy, hz1), (hx1, -hy, hz1), (hx1, hy, hz1), (hx0, hy, hz1)]
+            faces += [tuple(base + k for k in f) for f in ((3, 2, 1, 0), (4, 5, 6, 7), (5, 4, 0, 1), (6, 5, 1, 2), (7, 6, 2, 3), (4, 7, 3, 0))]
 
         mesh = bpy.data.meshes.new(f"{name_prefix}_{i:03d}_Mesh")
         mesh.from_pydata(verts, [], faces)
@@ -1614,10 +1623,11 @@ def _build_door_panels(
         obj = bpy.data.objects.new(f"{name_prefix}_{i:03d}", mesh)
         if rec['axis'] == 'X':
             obj.location = (rec['center'], rec['span_min'], rec['z0'])
-            obj.rotation_euler = (0.0, 0.0, math.radians(90.0))
+            obj.rotation_euler = (0.0, 0.0, math.radians(90.0) + open_angle)
         else:
             obj.location = (rec['span_min'], rec['center'], rec['z0'])
-            obj.rotation_euler = (0.0, 0.0, 0.0)
+            obj.rotation_euler = (0.0, 0.0, open_angle)
+        obj["gla_open_angle"] = open_angle          # the closed position is this rotation minus the angle
 
         created.append(obj)
     return created

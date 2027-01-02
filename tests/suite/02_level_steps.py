@@ -1,3 +1,4 @@
+import math
 # ==============================================================================
 # Ceiling: live GN toggle -- flip Add Ceiling on and confirm the evaluated
 # mesh actually grows, without regenerating the blueprint at all.
@@ -432,6 +433,28 @@ check(
     oriented_checked > 0 and oriented_ok == oriented_checked,
     f"{oriented_ok}/{oriented_checked} panels correctly oriented",
 )
+
+check("Doors: a panel has a handle (a second box near its free edge)", all(len(o.data.vertices) == 16 for o in actual_panels if len(o.data.vertices) != 8) and any(len(o.data.vertices) == 16 for o in actual_panels))
+# Panel Angle: the panels stand open on their hinge; at 90 degrees a panel lies across its doorway's thickness axis
+scene.wfc_door_panel_angle = math.radians(90.0)
+bpy.ops.object.generate_level_doors()
+_open_panels = [o for o in bpy.data.objects if o.name.startswith(addon.DOORS_OBJECT_NAME) and "_Panel_" in o.name]
+_open_ok = 0
+for _po in _open_panels:
+    _wv = [_po.matrix_world @ v.co for v in _po.data.vertices]
+    _rec = next((r for r in expected_panelable if all(abs(_po.location[i] - _hinge_world_pos(r)[i]) < eps for i in range(3))), None)
+    if _rec is None:
+        continue
+    _span_i = 1 if _rec['axis'] == 'X' else 0
+    _thick_i = 1 - _span_i
+    _w = (_rec['span_max'] - _rec['span_min']) - 2.0 * (scene.wfc_door_frame_thickness + panel_clearance)
+    if max(v[_span_i] for v in _wv) - min(v[_span_i] for v in _wv) < 0.3 and abs(max(v[_thick_i] for v in _wv) - min(v[_thick_i] for v in _wv) - _w) < 0.2:
+        _open_ok += 1
+check("Doors: Panel Angle 90 opens every panel wide on its hinge (still at the hinge, turned across the doorway)",
+      _open_panels and _open_ok == len(_open_panels), "%d/%d" % (_open_ok, len(_open_panels)))
+check("Doors: an open panel remembers its angle, so a game knows where closed is", all(abs(o.get("gla_open_angle", -1) - math.radians(90.0)) < 1e-6 for o in _open_panels))
+scene.wfc_door_panel_angle = 0.0
+bpy.ops.object.generate_level_doors()
 
 # Toggling panels off should remove them on the next regeneration (via the
 # existing _remove_objects_by_prefix(DOORS_OBJECT_NAME) call, which
