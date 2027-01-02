@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.83.0 — looser clothes, eyebrows, eyelashes and real eyes
 
 - **Looser clothes**: trouser legs fall straight from the calf's widest (no longer leggings), sleeves straight from the elbow, a shirt hangs partly from the chest instead of clinging to the waist; with boots the trousers stay tucked in. Measured on each body, so it fits every figure.
+- **Eyebrows and eyelashes**: an arched brow laid on the skin above each eye (thick at the nose, thin at the temple) and a fringe of lashes on the upper lid's edge, found with rays from the front; a darker shade of the hair colour, kept on a bald head.
+- **Eyes** with a round iris and a pupil looking forward, instead of a large dark patch.
 - **Skirts and coat tails** follow the thighs at the front and the hips at the back (each side more its own thigh), so sitting no longer blows them out behind.
 
 ## 0.82.1 — human body polished after trying every animation

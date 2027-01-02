@@ -163,8 +163,100 @@ def _drop_to(style, angle, eye, chin):
     return None
 
 
+def add_face_hair(context, rig, colour=(0.12, 0.07, 0.04)):
+    """Eyebrows and upper eyelashes from the eyes and the skin of the brow, one object "FaceHair" skinned to the head,
+    in a darker shade of `colour`. -> the object, or None when the character has no eyes."""
+    for child in list(rig.children):
+        if child.get("gla_part") == "FaceHair":
+            bpy.data.objects.remove(child, do_unlink=True)
+    eyes = [c for c in rig.children if c.name.startswith("Eye_") and c.type == 'MESH']
+    pieces = [c for c in rig.children if c.type == 'MESH' and str(c.get("gla_part", "")).startswith("Body")]
+    if not eyes or not pieces:
+        return None
+    skin = _Skin(pieces)
+    bm = bmesh.new()
+    brow_faces, lash_faces = [], []
+    for eye in eyes:
+        xs, ys, zs = ([v.co[i] for v in eye.data.vertices] for i in range(3))
+        centre = Vector(((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, (max(zs) + min(zs)) / 2))
+        r = (max(xs) - min(xs)) / 2
+        side = 1.0 if centre.x > 0 else -1.0
+        # ---- the brow: an arch above the eye laid on the skin, thick at the nose end, thin at the temple
+        rows = []
+        for k in range(11):
+            u = k / 10
+            x = centre.x + side * (-1.2 * r + u * 3.2 * r)
+            z = centre.z + 1.5 * r + 0.3 * r * math.sin(math.pi * min(1.0, u * 1.15)) - 0.35 * r * u
+            hit = skin.tree.ray_cast(Vector((x, centre.y - 0.2, z)), Vector((0, 1, 0)), 0.4)
+            if hit[0] is None:
+                continue
+            at, normal = hit[0], hit[1]
+            up = (Vector((0, 0, 1)) - normal * normal.z).normalized()
+            half = 0.5 * r * (0.95 - 0.55 * u)
+            lift = normal * 0.0012
+            rows.append((bm.verts.new(at + lift - up * half), bm.verts.new(at + lift + up * half)))
+        for (a, b), (c, d) in zip(rows, rows[1:]):
+            brow_faces.append(bm.faces.new((a, c, d, b)))
+        # ---- the lashes: a fringe on the upper lid's edge, out and up, shorter towards the corners. The edge is found
+        # with rays from the front: going up from the eye's centre, the last height where the eyeball is seen, not skin
+        base, tips = [], []
+        for k in range(13):
+            dx = r * (-0.85 + 1.7 * k / 12)
+            edge = None
+            z = centre.z
+            while z < centre.z + 1.2 * r:
+                dz = z - centre.z
+                inside = r * r - dx * dx - dz * dz
+                hit = skin.tree.ray_cast(Vector((centre.x + dx, centre.y - 0.2, z)), Vector((0, 1, 0)), 0.4)
+                if inside <= 0 or (hit[0] is not None and hit[0].y < centre.y - math.sqrt(inside)):
+                    edge = hit
+                    break
+                z += 0.0004
+            if edge is None or edge[0] is None:
+                continue
+            base.append(edge[0] + Vector((0, -0.0006, 0.0003)))
+        for _ in range(2):                                # the edge found ray by ray is a little jagged: smooth it
+            base = [base[0]] + [(base[i - 1] + base[i] * 2 + base[i + 1]) / 4 for i in range(1, len(base) - 1)] + [base[-1]] if len(base) > 2 else base
+        count = len(base)
+        for i, p in enumerate(base):
+            k = 6 + (i - (count - 1) / 2) * 12 / max(count - 1, 1)
+            length = r * 0.32 * (1.0 - 0.6 * abs(k - 6) / 6)
+            tips.append(bm.verts.new(p + Vector((side * 0.15 * (k - 6) / 6, -0.8, 0.6)).normalized() * length))
+        base = [bm.verts.new(p) for p in base]
+        for i in range(len(base) - 1):
+            lash_faces.append(bm.faces.new((base[i], base[i + 1], tips[i + 1], tips[i])))
+    dark = tuple(c * 0.6 for c in colour)
+    mesh = bpy.data.meshes.new("FaceHair")
+    for f in lash_faces:
+        f.material_index = 1
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    for name, tint in (("GLA_Brows_" + rig.name, dark), ("GLA_Lashes_" + rig.name, (0.015, 0.012, 0.01))):
+        mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+        mat.use_nodes = True
+        mat.use_backface_culling = False
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = tuple(tint) + (1.0,)
+        bsdf.inputs["Roughness"].default_value = 0.7
+        mat.diffuse_color = tuple(tint) + (1.0,)
+        mesh.materials.append(mat)
+    obj = bpy.data.objects.new("FaceHair", mesh)
+    obj["gla_part"] = "FaceHair"
+    for collection in rig.users_collection:
+        collection.objects.link(obj)
+    obj.parent = rig
+    obj.matrix_parent_inverse = pieces[0].matrix_parent_inverse.copy()
+    obj.vertex_groups.new(name=HEAD).add(list(range(len(mesh.vertices))), 1.0, 'REPLACE')
+    obj.modifiers.new("Armature", 'ARMATURE').object = rig
+    return obj
+
+
 def add_hair(context, rig, style='SHORT', colour=(0.12, 0.07, 0.04), seed=0):
-    """Replaces the character's hair with `style` (HAIR_ITEMS). -> the hair object, or None for NONE."""
+    """Replaces the character's hair with `style` (HAIR_ITEMS), and its eyebrows and eyelashes in a darker shade of
+    the same colour (those stay on a bald head too). -> the hair object, or None for NONE."""
+    add_face_hair(context, rig, colour)
     for child in list(rig.children):
         if child.get("gla_part") == "Hair":
             bpy.data.objects.remove(child, do_unlink=True)

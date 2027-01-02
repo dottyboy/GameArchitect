@@ -157,9 +157,22 @@ else:
     _long = next(o for o in _hu.children if o.get("gla_part") == "Hair")
     check("Hair: the colour is the strand texture's, one material per character", _long.data.materials[0].name == "GLA_Hair_" + _hu.name
           and any(n.type == 'TEX_IMAGE' and n.image for n in _long.data.materials[0].node_tree.nodes))
+    _fh = [o for o in _hu.children if o.get("gla_part") == "FaceHair"]
+    _fm = _fh[0].data.copy() if _fh else None
+    check("Face: eyebrows and eyelashes, one valid mesh on the head, brows above the eyes",
+          len(_fh) == 1 and not _fm.validate(verbose=False, clean_customdata=False) and [g.name for g in _fh[0].vertex_groups] == ["mixamorig:Head"]
+          and {m.name.split("_")[1] for m in _fh[0].data.materials} == {"Brows", "Lashes"}
+          and max(v.co.z for v in _fh[0].data.vertices) > max(v.co.z for v in bpy.data.objects["Eye_L"].data.vertices), str([o.name for o in _fh]))
+    if _fm:
+        bpy.data.meshes.remove(_fm)
+    _eye_mats = [m.name for m in bpy.data.objects["Eye_L"].data.materials]
+    check("Face: the eyes have a white, an iris and a pupil, the iris looking forward",
+          _eye_mats == ["GLA_Eye_White", "GLA_Eye_Iris", "GLA_Eye_Pupil"]
+          and all(p.normal.y < -0.9 for p in bpy.data.objects["Eye_L"].data.polygons if p.material_index == 2), str(_eye_mats))
     scene.gla_human_hair = 'NONE'
     bpy.ops.object.gla_human_hair()
-    check("Hair: Bald takes the hair away", not any(o.get("gla_part") == "Hair" for o in _hu.children))
+    check("Hair: Bald takes the hair away, the eyebrows stay", not any(o.get("gla_part") == "Hair" for o in _hu.children)
+          and any(o.get("gla_part") == "FaceHair" for o in _hu.children))
     scene.gla_human_hair = 'LONG'
     bpy.ops.object.gla_human_hair()
 

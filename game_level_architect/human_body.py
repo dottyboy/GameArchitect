@@ -10,6 +10,7 @@ The character faces -Y, its left side is +X.
 """
 
 import importlib
+import math
 import sys
 
 import bmesh
@@ -349,16 +350,18 @@ def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 
     return arm
 
 
-def _eye(name, centre, radius):
+def _eye(name, centre, radius, iris=(0.16, 0.09, 0.04)):
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=radius)
+    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=radius)
+    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.radians(90), 3, 'X'))   # a pole looks forward: round iris
     bm.to_mesh(mesh)
     bm.free()
     mesh.materials.append(_material("GLA_Eye_White", (0.85, 0.85, 0.82), 0.2))
-    mesh.materials.append(_material("GLA_Eye_Iris", (0.05, 0.03, 0.02), 0.1))
-    for poly in mesh.polygons:                            # the iris looks forward (-Y)
-        poly.material_index = 1 if poly.normal.y < -0.8 else 0
+    mesh.materials.append(_material("GLA_Eye_Iris", iris, 0.1))
+    mesh.materials.append(_material("GLA_Eye_Pupil", (0.005, 0.005, 0.005), 0.05))
+    for poly in mesh.polygons:                            # the iris and its pupil look forward (-Y)
+        poly.material_index = 2 if poly.normal.y < -0.985 else 1 if poly.normal.y < -0.9 else 0
         poly.use_smooth = True
     # the vertices in the character's space and the origin at the character's, like the body: glTF ignores a skinned
     # mesh's own placement, so an eye placed by its object would end up at the character's feet in a game
