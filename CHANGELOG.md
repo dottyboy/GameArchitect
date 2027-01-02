@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Looser clothes**: trouser legs fall straight from the calf's widest (no longer leggings), sleeves straight from the elbow, a shirt hangs partly from the chest instead of clinging to the waist; with boots the trousers stay tucked in. Measured on each body, so it fits every figure.
+- **Skirts and coat tails** follow the thighs at the front and the hips at the back (each side more its own thigh), so sitting no longer blows them out behind.
+
 ## 0.82.1 — human body polished after trying every animation
 
 - **Human body, polished after trying all 116 clips of a Mixamo library on dressed men and women** (no reversed knees, no hand in the trunk, nothing under the floor, every bone following the source):

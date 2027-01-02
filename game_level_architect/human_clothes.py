@@ -32,7 +32,89 @@ def _landmarks(rig):
     get = lambda n: b["mixamorig:" + n].head_local
     return {"neck": get("Neck").z, "neck_y": get("Neck").y, "shoulder_x": get("LeftArm").x, "elbow_x": get("LeftForeArm").x,
             "wrist_x": get("LeftHand").x, "hips": get("Hips").z, "upleg": get("LeftUpLeg").z, "knee": get("LeftLeg").z,
-            "ankle": get("LeftFoot").z}
+            "ankle": get("LeftFoot").z, "hip_x": get("LeftUpLeg").x, "ankle_x": get("LeftFoot").x, "ankle_y": get("LeftFoot").y,
+            "hip_y": get("LeftUpLeg").y, "arm_y": get("LeftArm").y, "arm_z": get("LeftArm").z, "hand_z": get("LeftHand").z,
+            "hand_y": get("LeftHand").y, "chest": get("Spine2").z}
+
+
+def _axis_distance(p, a, b):
+    """-> (distance of p from the line a-b, the nearest point on it, how far along it 0..1)."""
+    d = b - a
+    t = max(0.0, min(1.0, (p - a).dot(d) / d.length_squared))
+    near = a + d * t
+    return (p - near).length, near, t
+
+
+def _limbs(m):
+    """The leg and arm axes of both sides (the character stands in T-pose)."""
+    legs, arms = {}, {}
+    for side in (1.0, -1.0):
+        legs[side] = (Vector((side * m["hip_x"], m["hip_y"], m["upleg"])), Vector((side * m["ankle_x"], m["ankle_y"], m["ankle"])))
+        arms[side] = (Vector((side * m["shoulder_x"], m["arm_y"], m["arm_z"])), Vector((side * m["wrist_x"], m["hand_y"], m["hand_z"])))
+    return legs, arms
+
+
+def _widest(skin, axis, t0, t1, side):
+    """The largest distance of this limb's skin (its own side only) from its axis between t0 and t1 along it."""
+    a, b = axis
+    best = 0.0
+    for co in skin.co:
+        if co.x * side <= 0:
+            continue
+        dist, _near, t = _axis_distance(co, a, b)
+        if t0 <= t <= t1 and dist < 0.09:
+            best = max(best, dist)
+    return best
+
+
+def _loosen(out, kind, m, skin, tucked):
+    """Cloth that hangs instead of clinging: trouser legs straight down from the calf's widest, sleeves straight from the
+    forearm's widest, a shirt that falls from the chest. Only moves cloth outwards."""
+    legs, arms = _limbs(m)
+    extra = {'COAT': 0.014, 'SHIRT': 0.008, 'TSHIRT': 0.008, 'TROUSERS': 0.008, 'SHORTS': 0.012}.get(kind)
+    if extra is None:
+        return
+    boot_top = m["knee"] - 0.12
+    if kind in ('TROUSERS', 'SHORTS'):
+        knee_t = {s: (m["upleg"] - m["knee"]) / (m["upleg"] - m["ankle"]) for s in legs}
+        straight = {s: _widest(skin, legs[s], knee_t[s], 0.95, s) + extra for s in legs}
+        for v in out.verts:
+            if v.co.z > m["upleg"] - 0.05:
+                continue
+            side = 1.0 if v.co.x > 0 else -1.0
+            dist, near, t = _axis_distance(v.co, *legs[side])
+            want = straight[side] * min(1.0, max(0.0, (t - 0.15) / (knee_t[side] - 0.15)))   # from the thigh to the knee
+            if kind == 'SHORTS':
+                want = dist + extra * min(1.0, max(0.0, (t - 0.1) / 0.3))
+            if tucked and v.co.z < boot_top + 0.06:                                            # into the boots
+                want *= max(0.0, min(1.0, (v.co.z - boot_top) / 0.06))
+            if dist < want and dist > 1e-6:
+                v.co = near + (v.co - near) * (want / dist)
+    if kind in ('SHIRT', 'COAT', 'TSHIRT'):
+        elbow_t = (m["elbow_x"] - m["shoulder_x"]) / (m["wrist_x"] - m["shoulder_x"])
+        straight = {s: _widest(skin, arms[s], elbow_t, 0.95, s) + extra for s in arms}
+        for v in out.verts:
+            if abs(v.co.x) < m["shoulder_x"]:
+                continue
+            side = 1.0 if v.co.x > 0 else -1.0
+            dist, near, t = _axis_distance(v.co, *arms[side])
+            want = straight[side] * min(1.0, max(0.0, t / elbow_t))
+            if dist < want and dist > 1e-6:
+                v.co = near + (v.co - near) * (want / dist)
+        # below the chest the cloth hangs from it: halfway between the body's waist and the chest's reach
+        torso = [v for v in out.verts if abs(v.co.x) < m["hip_x"] * 1.6 and v.co.z < m["chest"]]
+        reach = {}
+        for v in out.verts:
+            if abs(v.co.x) < m["shoulder_x"] and m["chest"] - 0.02 < v.co.z < m["chest"] + 0.12:
+                key = round(math.atan2(v.co.x, v.co.y - m["arm_y"]) / 0.2)
+                reach[key] = max(reach.get(key, 0.0), Vector((v.co.x, v.co.y - m["arm_y"])).length)
+        for v in torso:
+            flat = Vector((v.co.x, v.co.y - m["arm_y"]))
+            key = round(math.atan2(v.co.x, v.co.y - m["arm_y"]) / 0.2)
+            want = 0.5 * (flat.length + reach.get(key, flat.length))
+            if flat.length < want and flat.length > 1e-6:
+                flat = flat * (want / flat.length)
+                v.co.x, v.co.y = flat.x, flat.y + m["arm_y"]
 
 
 def _field(kind, m):
@@ -85,7 +167,7 @@ def _body_bmesh(pieces):
     return bm, names
 
 
-def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None):
+def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None, tucked=False):
     bm, names = _body_bmesh(pieces)
     deform = bm.verts.layers.deform.verify()
     inside = _field(kind, m)
@@ -108,6 +190,7 @@ def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None):
                 made[v] = nv
     for face in keep:
         out.faces.new([made[v] for v in face.verts])
+    _loosen(out, kind, m, skin, tucked)
     if kind in ('SHOES', 'BOOT_FOOT'):
         # a shoe is one shape around the foot, not five toes: the hull of each foot, open at the top, lifted off it
         top_z = max(v.co.z for v in out.verts)
@@ -149,9 +232,13 @@ def _garment(context, rig, pieces, skin, kind, colour, m, falls_to=None):
                 p = Vector((start.x, start.y, start.z + (falls_to - start.z) * t)) + out_dir * (0.09 * t)
                 nv = out.verts.new(skin.outside(p, gap + 0.01))
                 if None not in (hips, left, right):
-                    nv[out_deform][hips] = 1.0 - 0.6 * t
-                    nv[out_deform][left] = 0.3 * t
-                    nv[out_deform][right] = 0.3 * t
+                    # the front follows the thighs, the back mostly the hips (so sitting does not blow it out
+                    # behind), each side more its own thigh (+X is the left)
+                    front = max(0.0, -out_dir.y)
+                    share = t * (0.15 + 0.5 * front)
+                    nv[out_deform][hips] = 1.0 - share
+                    nv[out_deform][left] = share * (0.5 + 0.5 * out_dir.x)
+                    nv[out_deform][right] = share * (0.5 - 0.5 * out_dir.x)
                 column.append(nv)
             columns.append(column)
         for i in range(len(columns)):
@@ -213,7 +300,7 @@ def dress(context, rig, top='NONE', bottom='NONE', feet='NONE', colours=None):
                 obj.name = obj.data.name = obj["gla_part"] = "Cloth_Boots"
                 obj["gla_cloth"] = 'BOOTS'
         else:
-            obj = _garment(context, rig, pieces, skin, kind, colour, m, falls)
+            obj = _garment(context, rig, pieces, skin, kind, colour, m, falls, tucked=feet == 'BOOTS')
         if obj is not None:
             made.append(obj)
     context.view_layer.update()
