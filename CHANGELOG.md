@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.86.0 — spring bones for skirts, coat tails and long hair in Godot
 
 - **Skirts and coat tails follow the legs they touch**: cloth near a leg goes with that thigh or shin, cloth away from the legs with the blend of the hips and thighs, so a stepping or raised thigh no longer comes through the front (seen in Godot in the walk and run). Sitting still leaves the middle of a skirt's front hanging open: rigid cloth has its limits.
 - **Spring bones for Godot** (Body: Human > *Spring bones (Godot)*): skirts and coat tails get a ring of three-bone chains (the front and sides hanging from the thigh of their side, the back from the hips), long hair and a ponytail chains from the head, and the loose cloth and hair are weighted to them. In Godot, `GlaModel.add_springs(character)` puts a SpringBoneSimulator3D on them with capsules around the hips, legs, back, neck, shoulders and upper arms: the cloth keeps its bell and is pushed off a stepping leg, the hair hangs down the back and swings. Checked in Godot 4.8 with walk, run, sit, cheer and idle.
