@@ -116,3 +116,29 @@ size=$(du -h "$ZIP_PATH" | cut -f1)
 echo ""
 echo "Built: $ZIP_PATH ($size)"
 echo "Version: $version"
+
+# The extension build (Blender 4.2+): the same files plus blender_manifest.toml, at the zip's root, built and checked
+# by Blender itself. Kept apart from the ordinary zip: someone with the add-on installed the old way would otherwise
+# get it twice. Set BLENDER to a Blender binary; without one the extension zip is skipped.
+MANIFEST="$SRC_PKG/blender_manifest.toml"
+sed -i -E "s/^version = \"[^\"]*\"/version = \"$version\"/" "$MANIFEST"   # always in step with bl_info
+BLENDER_BIN="${BLENDER:-}"
+if [ -z "$BLENDER_BIN" ]; then
+    for candidate in "$(command -v blender || true)" "$HOME"/Programi/blender-5.2*/blender "$HOME"/Programi/blender-*/blender; do
+        [ -n "$candidate" ] && [ -x "$candidate" ] && { BLENDER_BIN="$candidate"; break; }
+    done
+fi
+EXT_ZIP="$DIST_DIR/${PKG_NAME}-${version}-extension.zip"
+rm -f "$DIST_DIR/${PKG_NAME}"-*-extension.zip
+if [ -n "$BLENDER_BIN" ]; then
+    EXT_SRC="$(mktemp -d)"; EXT_OUT="$(mktemp -d)"; EXT_RES="$(mktemp -d)"
+    cp -r "$PKG_DIR/." "$EXT_SRC/"
+    cp "$MANIFEST" "$EXT_SRC/"
+    BLENDER_USER_RESOURCES="$EXT_RES" "$BLENDER_BIN" --command extension validate "$EXT_SRC" >/dev/null
+    BLENDER_USER_RESOURCES="$EXT_RES" "$BLENDER_BIN" --command extension build --source-dir "$EXT_SRC" --output-dir "$EXT_OUT" >/dev/null
+    mv "$EXT_OUT/${PKG_NAME}-${version}.zip" "$EXT_ZIP"
+    rm -rf "$EXT_SRC" "$EXT_OUT" "$EXT_RES"
+    echo "Built: $EXT_ZIP ($(du -h "$EXT_ZIP" | cut -f1)), the extension for Blender 4.2+ (not published yet)"
+else
+    echo "Skipped the extension zip: no Blender found (set BLENDER=/path/to/blender)"
+fi

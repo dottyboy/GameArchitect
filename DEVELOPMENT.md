@@ -1270,9 +1270,16 @@ Roughly ordered by how directly they build on what already exists:
       issue below, unaffected by this feature. Walls/Doors/Stairs/Props still use a single global
       material regardless of which floor they're grouped by — extending those to be per-floor-
       style-aware (when Wall/Stair Grouping is Per Floor) is a real, separable follow-up.
-- [ ] **Extensions Platform submission** (extensions.blender.org) — needs a `blender_manifest.toml`
-      and goes through review. Not needed for informal testing distribution (current `dist/`
-      zip + README is sufficient for that).
+- [ ] **Extensions Platform submission** (extensions.blender.org) — prepared, not submitted (2027-01-02):
+      `game_level_architect/blender_manifest.toml` exists and passes `blender --command extension validate`
+      on 4.2.21 and 5.2.2; `build_package.sh` also makes `dist/game_level_architect-<version>-extension.zip`
+      (needs a Blender: `BLENDER=...` or one on PATH / in ~/Programi) and writes bl_info's version into the
+      manifest; test part 38 checks the two agree. Installed with `--command extension install-file` it
+      enables, runs Generate All Steps, finds its Textures and disables cleanly on 4.2.21, 5.2.2 and 5.3.0.
+      Left to do when the user decides: a maintainer contact (only the name is in the manifest, no email
+      on purpose), the platform's review, and telling users of the ordinary zip to remove it first
+      (both installed at once would register the same classes twice). The ordinary zip stays as it is and
+      holds no manifest; the extension zip is not attached to GitHub releases yet.
 
 ---
 

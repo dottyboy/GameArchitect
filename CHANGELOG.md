@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Ready to be an extension**: the package has a `blender_manifest.toml`, and `build_package.sh` also builds an extension zip (Blender 4.2+), checked by Blender itself. It installs and works as an extension on 4.2, 5.2 and 5.3. It is not published on extensions.blender.org yet; the ordinary zip is unchanged.
+
 ## 0.80.0 — valid meshes, quieter reports
 
 - **Valid meshes**: the glTF exporter warned that some meshes "may be exported wrongly": the tower (its spiral stair's wedges at the axis were quads with a repeated corner), grass and flower tufts (the back of a blade shared the front's vertices), two overlapping faces of the swan castle, and the decimated LOD copies of Game-Ready. They are all valid now, and the test suite checks every mesh it leaves behind.
