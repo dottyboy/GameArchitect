@@ -250,7 +250,7 @@ for wall_h, wall_t, heights_m, ruin_r in ((0.61, 0.02, (0.3,), 0.0), (3.0, 0.25,
             continue
         masonry_seen += 1
         masonry_style_ok = masonry_style_ok and all(len(o.data.materials) == len(addon.BRICK_TINTS) + 1 and len(o.data.uv_layers) == 1 for o in ring_objs)
-        masonry_style_ok = masonry_style_ok and not [o for o in bpy.data.objects if o.name.startswith(addon.DOORS_ROUND_OBJECT_NAME)]
+        masonry_style_ok = masonry_style_ok and not [o for o in bpy.data.objects if o.name.startswith(addon.DOORS_ROUND_OBJECT_NAME) and "_Panel_" not in o.name]   # panels are fine, a frame object is not
         bp = bpy.data.objects[addon.BLUEPRINT_OBJECT_NAME]
         ts_m, fh_m = scene.wfc_tile_size, addon._fine_level_height(scene)
         walk_m, ex_m = addon._read_blueprint_points(bp, ts_m, fh_m, ("room_id", "z_offset"))
@@ -277,7 +277,7 @@ for wall_h, wall_t, heights_m, ruin_r in ((0.61, 0.02, (0.3,), 0.0), (3.0, 0.25,
                 ov = t.overlap(st_tree)
                 masonry_stair_hits += len(ov)
 check("Masonry rooms: Round rings exist in the test seeds", masonry_seen >= 27, str(masonry_seen))
-check("Masonry rooms: rings carry brick+stone materials and a UV map, and no separate RoundDoors object exists", masonry_style_ok)
+check("Masonry rooms: rings carry brick+stone materials and a UV map, and no separate RoundDoors frame object exists (the door panels are separate on purpose)", masonry_style_ok)
 check(
     "Masonry rooms: no walkable passage between two adjacent cells is blocked by a ring (every corridor/dead-corner opening is real)",
     masonry_pairs > 900 and masonry_sealed == 0, f"{masonry_sealed}/{masonry_pairs} adjacent cell pairs blocked",
