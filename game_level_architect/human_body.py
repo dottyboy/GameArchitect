@@ -29,6 +29,12 @@ HUMAN_SLIDERS = (("gender", "Gender (female - male)", 1.0), ("age", "Age", 0.5),
 FINGER_CLOSE = 0.7                                       # how far the spread fingers close towards the middle one
 
 
+EYE_ITEMS = (('BROWN', "Brown eyes", ""), ('HAZEL', "Hazel eyes", ""), ('GREEN', "Green eyes", ""), ('BLUE', "Blue eyes", ""),
+             ('GREY', "Grey eyes", ""), ('DARK', "Dark eyes", ""))
+EYE_COLOURS = {'BROWN': (0.16, 0.09, 0.04), 'HAZEL': (0.22, 0.16, 0.06), 'GREEN': (0.08, 0.2, 0.07), 'BLUE': (0.08, 0.2, 0.42),
+               'GREY': (0.3, 0.33, 0.35), 'DARK': (0.04, 0.025, 0.015)}
+
+
 class MPFBMissing(ValueError):
     pass
 
@@ -121,7 +127,7 @@ def _activate(context, obj):
     obj.select_set(True)
 
 
-def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 0), replace=None, smooth=4):
+def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 0), replace=None, smooth=4, eye_colour='BROWN'):
     """-> the armature (named Humanoid, like the action figure's), with the body mesh "Body" and the eyes skinned to it.
     `sliders`: MPFB's macro values 0..1 by name (see HUMAN_SLIDERS). `replace`: an earlier character to take the place of."""
     Human, _Target = mpfb_services()
@@ -336,7 +342,7 @@ def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 
     work.modifiers.new("Armature", 'ARMATURE').object = arm
     head_bone = "mixamorig:Head"
     for side, (centre, radius) in eyes.items():
-        eye = _eye("Eye_" + ("L" if side == "l" else "R"), centre, radius * 0.95)
+        eye = _eye("Eye_" + ("L" if side == "l" else "R"), centre, radius * 0.95, EYE_COLOURS.get(eye_colour, EYE_COLOURS['BROWN']), arm.name)
         context.scene.collection.objects.link(eye)
         eye.parent = arm
         eye.matrix_parent_inverse = arm.matrix_world.inverted()
@@ -350,7 +356,7 @@ def build_human(context, sliders=None, skin=(0.55, 0.33, 0.22), location=(0, 0, 
     return arm
 
 
-def _eye(name, centre, radius, iris=(0.16, 0.09, 0.04)):
+def _eye(name, centre, radius, iris=(0.16, 0.09, 0.04), owner=""):
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=radius)
@@ -358,7 +364,7 @@ def _eye(name, centre, radius, iris=(0.16, 0.09, 0.04)):
     bm.to_mesh(mesh)
     bm.free()
     mesh.materials.append(_material("GLA_Eye_White", (0.85, 0.85, 0.82), 0.2))
-    mesh.materials.append(_material("GLA_Eye_Iris", iris, 0.1))
+    mesh.materials.append(_material("GLA_Eye_Iris_" + owner if owner else "GLA_Eye_Iris", iris, 0.1))   # one per character
     mesh.materials.append(_material("GLA_Eye_Pupil", (0.005, 0.005, 0.005), 0.05))
     for poly in mesh.polygons:                            # the iris and its pupil look forward (-Y)
         poly.material_index = 2 if poly.normal.y < -0.985 else 1 if poly.normal.y < -0.9 else 0
@@ -474,3 +480,16 @@ def split_body(context, rig, level='6', caps=True):
     context.view_layer.update()
     return made_objects
 
+
+
+def set_eye_colour(rig, eyes):
+    """Repaints the irises of `rig`'s eyes (EYE_ITEMS). -> True when it had eyes."""
+    colour = EYE_COLOURS.get(eyes, EYE_COLOURS['BROWN'])
+    done = False
+    for eye in (c for c in rig.children if c.name.startswith("Eye_") and c.type == 'MESH'):
+        mat = _material("GLA_Eye_Iris_" + rig.name, colour, 0.1)
+        if len(eye.data.materials) > 1:
+            eye.data.materials[1] = mat
+            done = True
+    rig["gla_eyes"] = eyes
+    return done

@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 from .animations import _remove_new, _snapshot
 from .human_hair import HAIR_ITEMS, add_hair
 from .human_clothes import BOTTOM_ITEMS, FEET_ITEMS, TOP_ITEMS, dress
-from .human_body import BODY_ITEMS, HUMAN_SLIDERS, SEGMENT_ITEMS, build_human, mpfb_available, split_body
+from .human_body import BODY_ITEMS, EYE_ITEMS, HUMAN_SLIDERS, SEGMENT_ITEMS, build_human, mpfb_available, set_eye_colour, split_body
 from .model_textures import CAP_STRIP, PATTERN_ITEMS, atlas_material, cell_uv, material_image, paint_atlas
 
 CHARACTER_NAME = "Humanoid"
@@ -468,7 +468,7 @@ class OBJECT_OT_GLACharacter(bpy.types.Operator):
         if scene.gla_char_body == 'HUMAN':
             try:
                 rig = build_human(context, {name: getattr(scene, "gla_human_" + name) for name, _l, _d in HUMAN_SLIDERS},
-                                  tuple(scene.gla_char_skin), scene.cursor.location.copy(), old)
+                                  tuple(scene.gla_char_skin), scene.cursor.location.copy(), old, eye_colour=scene.gla_human_eyes)
                 add_hair(context, rig, scene.gla_human_hair, tuple(scene.gla_human_hair_colour))
                 _dress(context, rig)
             except _ERRORS as exc:
@@ -596,7 +596,10 @@ def _draw_human(layout, scene):
     col = layout.column(align=True)
     for name, _label, _default in HUMAN_SLIDERS:
         col.prop(scene, "gla_human_" + name, slider=True)
-    layout.prop(scene, "gla_char_skin")
+    row = layout.row(align=True)
+    row.prop(scene, "gla_char_skin", text="")
+    row.prop(scene, "gla_human_eyes", text="")
+    row.operator("object.gla_human_eyes", text="", icon='FILE_REFRESH')
     row = layout.row(align=True)
     row.prop(scene, "gla_human_hair", text="")
     row.prop(scene, "gla_human_hair_colour", text="")
@@ -648,6 +651,20 @@ class OBJECT_OT_GLAHumanDress(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class OBJECT_OT_GLAHumanEyes(bpy.types.Operator):
+    """Give the selected human the chosen eye colour"""
+    bl_idname = "object.gla_human_eyes"
+    bl_label = "Eye Colour"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        rig = find_character(context)
+        if rig is None or not set_eye_colour(rig, context.scene.gla_human_eyes):
+            self.report({'ERROR'}, "Select a human character first")
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class OBJECT_OT_GLAHumanHair(bpy.types.Operator):
     """Give the selected human the chosen hair (style and colour), keeping the rest"""
     bl_idname = "object.gla_human_hair"
@@ -695,9 +712,10 @@ def _colour(name, default):
     return lambda: FloatVectorProperty(name=name, subtype='COLOR', size=3, min=0.0, max=1.0, default=default)
 
 
-HUMANOID_CLASSES = (OBJECT_OT_GLAHumanDress, OBJECT_OT_GLAHumanHair, OBJECT_OT_GLAHumanSplit, OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
+HUMANOID_CLASSES = (OBJECT_OT_GLAHumanEyes, OBJECT_OT_GLAHumanDress, OBJECT_OT_GLAHumanHair, OBJECT_OT_GLAHumanSplit, OBJECT_OT_GLACharacter, OBJECT_OT_GLACharacterPart, OBJECT_OT_GLACharacterAnimate, OBJECT_OT_GLACharacterExport)
 HUMANOID_PROPS = {
     "gla_char_body": lambda: EnumProperty(name="Body", items=BODY_ITEMS, default='FIGURE'),
+    "gla_human_eyes": lambda: EnumProperty(name="Eyes", items=EYE_ITEMS, default='BROWN'),
     "gla_human_hair": lambda: EnumProperty(name="Hair", items=HAIR_ITEMS, default='SHORT'),
     "gla_human_hair_colour": _colour("Hair colour", (0.12, 0.07, 0.04)),
     "gla_human_top": lambda: EnumProperty(name="Top", items=TOP_ITEMS, default='TSHIRT'),

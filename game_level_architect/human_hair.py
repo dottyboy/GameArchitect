@@ -19,8 +19,9 @@ from mathutils.bvhtree import BVHTree
 
 HAIR_ITEMS = (('NONE', "Bald", "No hair"), ('BUZZ', "Buzz cut", "Close to the scalp"), ('SHORT', "Short", "A short cut"),
               ('BOB', "Bob", "Down to the jaw at the sides and the back"), ('LONG', "Long", "Down over the shoulders and the back"),
+              ('WAIST', "Very long", "Down to the waist"),
               ('PONYTAIL', "Ponytail", "Short on the head, a tail at the back"), ('BUN', "Bun", "Short on the head, a bun at the back"))
-_THICK = {'BUZZ': 0.003, 'SHORT': 0.012, 'BOB': 0.014, 'LONG': 0.014, 'PONYTAIL': 0.008, 'BUN': 0.008}
+_THICK = {'BUZZ': 0.003, 'SHORT': 0.012, 'BOB': 0.014, 'LONG': 0.014, 'WAIST': 0.015, 'PONYTAIL': 0.008, 'BUN': 0.008}
 HEAD = "mixamorig:Head"
 _FOLLOW = ("Head", "Neck", "Spine2", "Spine1", "Spine")     # long hair follows these, never an arm
 
@@ -187,11 +188,12 @@ def _drop_to(style, angle, eye, chin):
     a = abs(angle)
     if style == 'BOB':
         return chin + 0.01 if a > math.radians(62) else None
-    if style == 'LONG':
+    if style in ('LONG', 'WAIST'):
         if a < math.radians(75):                         # behind the ears: the face stays free
             return None
         side = _smoothstep(math.radians(75), math.radians(140), a)
-        return chin - 0.08 - 0.22 * side                  # to the collarbones at the sides, between the shoulder blades behind
+        behind = 0.22 if style == 'LONG' else 0.5         # between the shoulder blades, or down to the waist
+        return chin - 0.08 - behind * side                # to the collarbones at the sides
     return None
 
 
@@ -519,7 +521,7 @@ def _cards(bm, uv, skin, style, thick, roots, crown, gather, centre_y, eye, chin
     and lying on the head for short hair, then falling for a bob or long hair, towards the tie for a ponytail or a bun,
     short at the front so the face stays free. Material 1, UVs over a random part of the strands texture."""
     rng = random.Random(seed * 7 + len(roots))
-    count = {'SHORT': 110, 'BOB': 150, 'LONG': 170, 'PONYTAIL': 110, 'BUN': 110}.get(style, 100)
+    count = {'SHORT': 110, 'BOB': 150, 'LONG': 170, 'WAIST': 190, 'PONYTAIL': 110, 'BUN': 110}.get(style, 100)
     picks = rng.sample(roots, min(count, len(roots)))
     down = Vector((0, 0, -1))
     shell = BVHTree.FromBMesh(bm)                         # the cap (and its falling hair): the shape the strands lie on

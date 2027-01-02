@@ -145,7 +145,7 @@ else:
           and any(m.type == 'ARMATURE' and m.object == _hu for m in _hairs[0].modifiers), str([o.name for o in _hu.children]))
     _skin_tree = addon.human_hair._Skin([_body])
     _bad_styles = []
-    for _style in ('BUZZ', 'SHORT', 'BOB', 'LONG', 'PONYTAIL', 'BUN'):
+    for _style in ('BUZZ', 'SHORT', 'BOB', 'LONG', 'WAIST', 'PONYTAIL', 'BUN'):
         scene.gla_human_hair = _style
         bpy.context.view_layer.objects.active = _hu
         bpy.ops.object.gla_human_hair()
@@ -154,7 +154,7 @@ else:
         _inside = sum(1 for v in _h[0].data.vertices if (lambda r: r[0] is not None and (v.co - r[0]).dot(r[1]) < -0.001)(_skin_tree.tree.find_nearest(v.co))) if _h else -1
         _groups = {g.name.split(":")[-1] for g in _h[0].vertex_groups} if _h else set()
         if len(_h) != 1 or _m.validate(verbose=False, clean_customdata=False) or _inside or not _groups <= {"Head", "Neck", "Spine", "Spine1", "Spine2"} \
-                or ("Spine2" not in _groups) == (_style == 'LONG') and _style == 'LONG':
+                or _style in ('LONG', 'WAIST') and "Spine2" not in _groups:
             _bad_styles.append((_style, len(_h), _inside, sorted(_groups)))
         if _m:
             bpy.data.meshes.remove(_m)
@@ -172,8 +172,20 @@ else:
         bpy.data.meshes.remove(_fm)
     _eye_mats = [m.name for m in bpy.data.objects["Eye_L"].data.materials]
     check("Face: the eyes have a white, an iris and a pupil, the iris looking forward",
-          _eye_mats == ["GLA_Eye_White", "GLA_Eye_Iris", "GLA_Eye_Pupil"]
+          _eye_mats == ["GLA_Eye_White", "GLA_Eye_Iris_" + _hu.name, "GLA_Eye_Pupil"]
           and all(p.normal.y < -0.9 for p in bpy.data.objects["Eye_L"].data.polygons if p.material_index == 2), str(_eye_mats))
+    scene.gla_human_eyes = 'BLUE'
+    bpy.context.view_layer.objects.active = _hu
+    bpy.ops.object.gla_human_eyes()
+    _iris = bpy.data.objects["Eye_L"].data.materials[1]
+    check("Face: the eye colour changes the irises of this character only", tuple(round(c, 2) for c in _iris.diffuse_color[:3]) == (0.08, 0.2, 0.42)
+          and _iris.name == "GLA_Eye_Iris_" + _hu.name, _iris.name)
+    _waist = None
+    scene.gla_human_hair = 'WAIST'
+    bpy.ops.object.gla_human_hair()
+    _wh = next(o for o in _hu.children if o.get("gla_part") == "Hair")
+    check("Hair: Very long reaches down to the waist", min(v.co.z for v in _wh.data.vertices) < _hu.data.bones["mixamorig:Spine"].head_local.z + 0.05,
+          "%.3f vs spine %.3f" % (min(v.co.z for v in _wh.data.vertices), _hu.data.bones["mixamorig:Spine"].head_local.z))
     scene.gla_human_hair = 'NONE'
     bpy.ops.object.gla_human_hair()
     check("Hair: Bald takes the hair away, the eyebrows stay", not any(o.get("gla_part") == "Hair" for o in _hu.children)
