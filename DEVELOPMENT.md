@@ -1125,11 +1125,12 @@ Roughly ordered by how directly they build on what already exists:
       (spiral stairs) — that stays the "biggest lift, don't start casually" item. The scoped-out
       simplification held: room reservation is untouched, only what's carved inside the rectangle
       changed.
-- [ ] **Actual door leaves/panels**, as an option alongside the current always-open frame — the
-      frame deliberately has no panel today (walk-through by design). A closable-looking panel
-      would need its own geometry and probably its own material, plus a decision on whether it
-      should ever visually block the opening (it shouldn't block *pathing* — connectivity must
-      stay frame-based) or just sit ajar for looks.
+- [x] **Actual door leaves/panels** -- already built (this entry was stale; found 2027-01-02): Doors tab ->
+      **Generate Door Panels** makes one panel object per ordinary doorway (`_build_door_panels`, fed by the
+      same `_find_ordinary_doorways` as the frames), hinged on its span_min edge with the object origin as
+      the hinge, optional UPBGE hinge physics; terrace-city houses have `Door_Panel_NNN` leaves too. Pathing
+      stays frame-based. Still not done: a closed / ajar / open angle option, round-room doorways (skipped),
+      and any detail on the panel (it is a plain slab).
 - [x] **Props / decoration scattering — done, see §2.** Shipped as `OBJECT_OT_GenerateLevelProps`
       (Step 5): wall-mounted torches (baked mesh + real Point lights) and per-room crate/barrel/
       cone decoration. This entry was stale — left unchecked after the feature actually landed.
