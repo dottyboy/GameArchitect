@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.80.0 — valid meshes, quieter reports
 
 - **Valid meshes**: the glTF exporter warned that some meshes "may be exported wrongly": the tower (its spiral stair's wedges at the axis were quads with a repeated corner), grass and flower tufts (the back of a blade shared the front's vertices), two overlapping faces of the swan castle, and the decimated LOD copies of Game-Ready. They are all valid now, and the test suite checks every mesh it leaves behind.
 - **Quieter reports**: *Generate All Steps* on a level with one floor skips Step 3 with a note instead of a "No stair tiles found" warning, and building a plan with a terrain reports the terrain's summary (height range, scatter counts) as information, not as a warning. `plan_build` returns such summaries under `notes`.
